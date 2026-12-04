@@ -351,19 +351,32 @@ def select_chronological_bus_window(arrivals, reach_stop_dt):
 
     likely_idx = next((i for i, b in enumerate(arrivals) if b["eta_dt"] >= reach_stop_dt), None)
     if likely_idx is None:
-        return [
-            {"role": "Earlier", "is_likely": False, "bus": b}
-            for b in arrivals
-        ], True
+        return [{"role": "Earlier", "is_likely": False, "bus": b} for b in arrivals], True
 
     window = []
     if likely_idx > 0:
         window.append({"role": "⏪ Earlier", "is_likely": False, "bus": arrivals[likely_idx - 1]})
+
     window.append({"role": "🎯 Most Likely", "is_likely": True, "bus": arrivals[likely_idx]})
+
     if likely_idx + 1 < len(arrivals):
         window.append({"role": "⏩ Next", "is_likely": False, "bus": arrivals[likely_idx + 1]})
-    if likely_idx == 0 and len(arrivals) >= 3:
-        window.append({"role": "⏭️ Following", "is_likely": False, "bus": arrivals[2]})
+    elif len(arrivals) >= 2:
+        # Project NextBus4 using the live headway between the last two LTA buses
+        headway = arrivals[-1]["eta_dt"] - arrivals[-2]["eta_dt"]
+        if headway.total_seconds() > 60:
+            est_bus = {"eta_dt": arrivals[-1]["eta_dt"] + headway, "load": "", "type": "Est."}
+            window.append({"role": "⏩ Next (Est.)", "is_likely": False, "bus": est_bus})
+
+    if likely_idx == 0:
+        if len(arrivals) >= 3:
+            window.append({"role": "⏭️ Following", "is_likely": False, "bus": arrivals[2]})
+        elif len(arrivals) == 2:
+            headway = arrivals[1]["eta_dt"] - arrivals[0]["eta_dt"]
+            if headway.total_seconds() > 60:
+                est_bus = {"eta_dt": arrivals[1]["eta_dt"] + headway, "load": "", "type": "Est."}
+                window.append({"role": "⏭️ Following (Est.)", "is_likely": False, "bus": est_bus})
+
     return window, False
 
 
