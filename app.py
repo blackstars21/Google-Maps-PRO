@@ -186,6 +186,36 @@ def select_chronological_bus_window(arrivals, reach_stop_dt):
     return window, False
 
 
+def format_itinerary_option(idx, itin):
+    mins = round(itin.get("duration", 0) / 60)
+    parts = []
+    for lg in itin.get("legs", []):
+        mode = lg.get("mode", "WALK").upper()
+        if mode not in MODE_STYLE:
+            mode = "SUBWAY" if "RAIL" in mode else "WALK"
+
+        from_obj = lg.get("from", {})
+        to_obj = lg.get("to", {})
+        from_name = from_obj.get("name", "Origin")
+        to_name = to_obj.get("name", "Destination")
+        from_code = from_obj.get("stopCode", "")
+        to_code = to_obj.get("stopCode", "")
+        route_short = lg.get("routeShortName") or lg.get("route") or ""
+
+        if mode == "WALK":
+            w_min = max(1, round(lg.get("duration", 60) / 60))
+            parts.append(f"🚶 {w_min}m")
+        elif mode == "BUS":
+            f_txt = f"{from_name} ({from_code})" if from_code else from_name
+            t_txt = f"{to_name} ({to_code})" if to_code else to_name
+            parts.append(f"🚌 Bus {route_short}: {f_txt} → {t_txt}")
+        else:
+            parts.append(f"🚇 {route_short} MRT: {from_name} → {to_name}")
+
+    summary = "  |  ".join(parts)
+    return f"Route {idx + 1} ({mins} min) — {summary}"
+
+
 def parse_itinerary_to_legs(itin):
     legs = []
     raw_legs = itin.get("legs", [])
@@ -201,11 +231,11 @@ def parse_itinerary_to_legs(itin):
         from_name = from_obj.get("name", "Origin")
         to_name = to_obj.get("name", "Destination")
         stop_code = from_obj.get("stopCode", "")
+        to_stop_code = to_obj.get("stopCode", "")
         route_short = lg.get("routeShortName") or lg.get("route") or ""
         inter_stops = lg.get("intermediateStops", [])
         num_stops = len(inter_stops) + 1 if mode in ["BUS", "SUBWAY", "TRAM"] else 0
 
-        # Build station list + remaining minutes from each station to alighting station
         stations = []
         if mode in ["SUBWAY", "TRAM"]:
             leg_start_ms = lg.get("startTime", 0)
@@ -233,7 +263,9 @@ def parse_itinerary_to_legs(itin):
         if mode == "WALK":
             title = f"Walk to {to_name} ({dist_m}m)"
         elif mode == "BUS":
-            title = f"Bus {route_short}: {from_name} ({stop_code}) → {to_name}"
+            f_txt = f"{from_name} ({stop_code})" if stop_code else from_name
+            t_txt = f"{to_name} ({to_stop_code})" if to_stop_code else to_name
+            title = f"Bus {route_short}: {f_txt} → {t_txt}"
         else:
             title = f"{route_short} MRT: {from_name} → {to_name}"
 
@@ -369,7 +401,6 @@ if fetch_clicked and origin_choice and dest_choice:
             st.session_state.calibration = None
             st.session_state.auto_expand_buses = False
 
-            # Persist route in URL so phone browser refreshes won't wipe it
             st.query_params["s"] = start_ll
             st.query_params["e"] = end_ll
             st.query_params["fn"] = origin_choice["SEARCHVAL"]
@@ -385,14 +416,10 @@ if fetch_clicked and origin_choice and dest_choice:
 # ---------------- ROUTE OPTION SELECTOR ----------------
 if st.session_state.itineraries:
     st.divider()
-    option_labels = []
-    for idx, it in enumerate(st.session_state.itineraries):
-        mins = round(it.get("duration", 0) / 60)
-        modes = " → ".join(
-            f"{MODE_STYLE.get(l['mode'], MODE_STYLE['WALK'])['icon']}{l.get('routeShortName') or ''}"
-            for l in it.get("legs", [])
-        )
-        option_labels.append(f"Route {idx + 1} ({mins} min): {modes}")
+    option_labels = [
+        format_itinerary_option(idx, it)
+        for idx, it in enumerate(st.session_state.itineraries)
+    ]
 
     chosen_idx = st.radio(
         "OneMap Route Options",
