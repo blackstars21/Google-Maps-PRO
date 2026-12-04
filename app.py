@@ -7,7 +7,7 @@ import streamlit as st
 SGT = ZoneInfo("Asia/Singapore")
 
 st.set_page_config(
-    page_title="SG Transit Estimator",
+    page_title="SG Transit",
     page_icon="🚇",
     layout="centered",
     initial_sidebar_state="collapsed",
@@ -67,13 +67,11 @@ STATION_BUFFERS = {f"{stn} mrt": mins for mins, names in _MRT_TIERS.items() for 
 
 # Platform-to-platform transfer times when changing between two consecutive MRT/LRT lines
 STATION_INTERCHANGE_BUFFERS = {
-    # Cross-platform / short escalator transfers
     "city hall mrt": 1,
     "raffles place mrt": 1,
     "bayfront mrt": 1,
     "tanah merah mrt": 1,
     "jurong east mrt": 2,
-    # Standard underground linkway transfers
     "bishan mrt": 3,
     "paya lebar mrt": 3,
     "buona vista mrt": 3,
@@ -86,7 +84,6 @@ STATION_INTERCHANGE_BUFFERS = {
     "sungei bedok mrt": 3,
     "woodlands mrt": 3,
     "promenade mrt": 3,
-    # Long / multi-level / out-of-station transfers
     "botanic gardens mrt": 4,
     "bugis mrt": 4,
     "chinatown mrt": 4,
@@ -97,133 +94,335 @@ STATION_INTERCHANGE_BUFFERS = {
     "bukit panjang mrt": 4,
     "dhoby ghaut mrt": 5,
     "outram park mrt": 5,
-    "tampines mrt": 5,  # Out-of-station tap transfer between EWL and DTL
+    "tampines mrt": 5,
 }
 
-# ---------------- CUSTOM AESTHETIC CSS ----------------
+# ---------------- DESIGN SYSTEM & CSS ----------------
 st.markdown(
     """
-    <style>
-    .block-container {
-        padding-top: 1.25rem;
-        padding-bottom: 3.5rem;
-        max-width: 660px;
-    }
-    #MainMenu {visibility: hidden;}
-    footer {visibility: hidden;}
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-    .app-header { margin-bottom: 0.75rem; }
-    .app-title { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
-    .app-sub { font-size: 0.85rem; opacity: 0.65; margin-top: 2px; }
+html, body, [class*="css"] {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
 
-    .route-preview-card {
-        background: rgba(128, 128, 128, 0.07);
-        border: 1px solid rgba(128, 128, 128, 0.18);
-        border-radius: 14px;
-        padding: 12px 15px;
-        margin-top: 8px;
-        margin-bottom: 14px;
-    }
-    .route-leg-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 6px 0;
-        border-bottom: 1px dashed rgba(128, 128, 128, 0.16);
-        font-size: 0.88rem;
-        gap: 8px;
-    }
-    .route-leg-row:last-child { border-bottom: none; padding-bottom: 0; }
-    .route-leg-row:first-child { padding-top: 0; }
-    .pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 2px 9px;
-        border-radius: 999px;
-        font-size: 0.75rem;
-        font-weight: 700;
-        white-space: nowrap;
-    }
-    .code-tag {
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 0.74rem;
-        opacity: 0.7;
-        background: rgba(128, 128, 128, 0.14);
-        padding: 1px 5px;
-        border-radius: 5px;
-    }
+.block-container {
+    padding-top: 1.1rem;
+    padding-bottom: 4rem;
+    max-width: 640px;
+}
 
-    .kpi-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 10px;
-        margin: 10px 0 8px 0;
-    }
-    .kpi-box {
-        background: rgba(128, 128, 128, 0.07);
-        border: 1px solid rgba(128, 128, 128, 0.16);
-        border-radius: 14px;
-        padding: 11px 12px;
-        text-align: center;
-    }
-    .kpi-box-primary {
-        border: 1.5px solid #3498DB;
-        background: rgba(52, 152, 219, 0.09);
-    }
-    .kpi-label {
-        font-size: 0.73rem;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        opacity: 0.68;
-        font-weight: 600;
-    }
-    .kpi-val {
-        font-size: 1.45rem;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        margin: 2px 0;
-    }
-    .kpi-delta { font-size: 0.76rem; opacity: 0.78; font-weight: 600; }
-    .meta-strip {
-        display: flex;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 6px;
-        font-size: 0.8rem;
-        opacity: 0.78;
-        background: rgba(128, 128, 128, 0.05);
-        padding: 7px 12px;
-        border-radius: 10px;
-        margin-bottom: 14px;
-    }
+#MainMenu, footer, header { visibility: hidden; }
 
-    .leg-card {
-        border-left: 4px solid #4A90E2;
-        background: rgba(128, 128, 128, 0.06);
-        padding: 11px 14px;
-        border-radius: 0 12px 12px 0;
-        margin-bottom: 8px;
-    }
-    .leg-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-    .leg-title { font-size: 0.93rem; font-weight: 700; line-height: 1.3; }
-    .leg-sub { font-size: 0.8rem; opacity: 0.72; margin-top: 4px; }
-    .leg-dur { font-size: 0.92rem; font-weight: 800; white-space: nowrap; opacity: 0.9; }
+.tnum {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+}
 
-    .bus-slot {
-        border: 1px solid rgba(128, 128, 128, 0.22);
-        border-radius: 12px;
-        padding: 10px 8px;
-        text-align: center;
-        margin-bottom: 6px;
-        background: rgba(128, 128, 128, 0.04);
-    }
-    .bus-slot-likely {
-        border: 2px solid #F39C12;
-        background: rgba(243, 156, 18, 0.11);
-    }
-    </style>
-    """,
+/* Header Bar */
+.nav-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 2px 12px 2px;
+}
+.brand-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.brand-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #005EC4 0%, #3498DB 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    box-shadow: 0 4px 12px rgba(0, 94, 196, 0.28);
+}
+.brand-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+}
+.brand-sub {
+    font-size: 0.75rem;
+    opacity: 0.6;
+    font-weight: 500;
+}
+.live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(46, 204, 113, 0.12);
+    border: 1px solid rgba(46, 204, 113, 0.28);
+    color: #2ECC71;
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+.pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #2ECC71;
+    box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.25);
+}
+
+/* Route Preview Card */
+.route-card {
+    background: rgba(128, 128, 128, 0.06);
+    border: 1px solid rgba(128, 128, 128, 0.16);
+    border-radius: 16px;
+    padding: 14px 16px;
+    margin: 8px 0 14px 0;
+}
+.prop-bar {
+    display: flex;
+    height: 6px;
+    border-radius: 999px;
+    overflow: hidden;
+    gap: 2px;
+    margin-bottom: 12px;
+    background: rgba(128, 128, 128, 0.12);
+}
+.route-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.10);
+    font-size: 0.85rem;
+    gap: 10px;
+}
+.route-row:last-child { border-bottom: none; padding-bottom: 0; }
+.route-row:first-of-type { padding-top: 0; }
+
+.mode-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 7px;
+    font-size: 0.73rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+.stop-code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    opacity: 0.75;
+    background: rgba(128, 128, 128, 0.14);
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+
+/* Hero Arrival Dashboard */
+.hero-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr 1fr;
+    gap: 10px;
+    margin: 6px 0 10px 0;
+}
+.hero-card {
+    background: rgba(128, 128, 128, 0.06);
+    border: 1px solid rgba(128, 128, 128, 0.15);
+    border-radius: 16px;
+    padding: 12px 10px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+}
+.hero-card-main {
+    background: linear-gradient(180deg, rgba(52, 152, 219, 0.14) 0%, rgba(52, 152, 219, 0.05) 100%);
+    border: 1.5px solid rgba(52, 152, 219, 0.55);
+    box-shadow: 0 6px 20px rgba(52, 152, 219, 0.12);
+}
+.hero-lbl {
+    font-size: 0.69rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    opacity: 0.68;
+    font-weight: 700;
+}
+.hero-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 1.48rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    margin: 3px 0 1px 0;
+}
+.hero-card-main .hero-time {
+    font-size: 1.65rem;
+}
+.hero-sub {
+    font-size: 0.73rem;
+    opacity: 0.75;
+    font-weight: 600;
+}
+
+.split-bar-wrap {
+    background: rgba(128, 128, 128, 0.05);
+    border: 1px solid rgba(128, 128, 128, 0.12);
+    border-radius: 12px;
+    padding: 9px 12px;
+    margin-bottom: 16px;
+}
+.split-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    opacity: 0.82;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.split-track {
+    display: flex;
+    height: 5px;
+    border-radius: 999px;
+    overflow: hidden;
+    gap: 2px;
+}
+
+/* Vertical Transit Timeline Rail */
+.tl-item {
+    display: flex;
+    gap: 12px;
+    position: relative;
+}
+.tl-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 18px;
+    flex-shrink: 0;
+}
+.tl-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    margin-top: 14px;
+    z-index: 2;
+    flex-shrink: 0;
+}
+.tl-dot-sm {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-top: 10px;
+    opacity: 0.65;
+    z-index: 2;
+    flex-shrink: 0;
+}
+.tl-line {
+    width: 2px;
+    flex-grow: 1;
+    background: rgba(128, 128, 128, 0.22);
+    margin-top: 4px;
+    margin-bottom: -14px;
+}
+.tl-content {
+    flex-grow: 1;
+    padding-bottom: 10px;
+}
+.leg-box {
+    background: rgba(128, 128, 128, 0.06);
+    border: 1px solid rgba(128, 128, 128, 0.15);
+    border-radius: 14px;
+    padding: 11px 14px;
+}
+.leg-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+}
+.leg-clock {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    font-weight: 700;
+    opacity: 0.85;
+}
+.leg-dur-pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(128, 128, 128, 0.14);
+}
+.leg-name {
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+.leg-meta {
+    font-size: 0.76rem;
+    opacity: 0.68;
+    margin-top: 3px;
+}
+
+/* Compact Connector Pill (Wait / Station Entry / Exit) */
+.connector-pill {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: 10px;
+    background: rgba(128, 128, 128, 0.04);
+    border: 1px dashed rgba(128, 128, 128, 0.22);
+    font-size: 0.79rem;
+}
+
+/* Departure-Board Bus Cards */
+.bus-card {
+    border: 1px solid rgba(128, 128, 128, 0.22);
+    border-radius: 13px;
+    padding: 10px 8px;
+    text-align: center;
+    margin-bottom: 6px;
+    background: rgba(128, 128, 128, 0.04);
+}
+.bus-card-likely {
+    border: 1.5px solid #F39C12;
+    background: linear-gradient(180deg, rgba(243, 156, 18, 0.15) 0%, rgba(243, 156, 18, 0.05) 100%);
+    box-shadow: 0 4px 14px rgba(243, 156, 18, 0.14);
+}
+.bus-role {
+    font-size: 0.71rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    opacity: 0.85;
+}
+.bus-eta {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin: 4px 0 2px 0;
+}
+.bus-wait {
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+.bus-info {
+    font-size: 0.7rem;
+    opacity: 0.72;
+    margin-top: 4px;
+}
+</style>
+""",
     unsafe_allow_html=True,
 )
 
@@ -421,22 +620,23 @@ def select_chronological_bus_window(arrivals, reach_stop_dt):
     window = []
     if likely_idx > 0:
         b = extended[likely_idx - 1]
-        window.append({"role": "⏪ Earlier" + (" (Est.)" if b["est"] else ""), "is_likely": False, "bus": b})
+        window.append({"role": "⏪ Earlier" + (" (Est)" if b["est"] else ""), "is_likely": False, "bus": b})
 
     b_likely = extended[likely_idx]
-    window.append({"role": "🎯 Most Likely" + (" (Est.)" if b_likely["est"] else ""), "is_likely": True, "bus": b_likely})
+    window.append({"role": "🎯 Most Likely" + (" (Est)" if b_likely["est"] else ""), "is_likely": True, "bus": b_likely})
 
     b_next = extended[likely_idx + 1]
-    window.append({"role": "⏩ Next" + (" (Est.)" if b_next["est"] else ""), "is_likely": False, "bus": b_next})
+    window.append({"role": "⏩ Next" + (" (Est)" if b_next["est"] else ""), "is_likely": False, "bus": b_next})
 
     if likely_idx == 0 and len(extended) >= 3:
         b_fol = extended[2]
-        window.append({"role": "⏭️ Following" + (" (Est.)" if b_fol["est"] else ""), "is_likely": False, "bus": b_fol})
+        window.append({"role": "⏭️ Following" + (" (Est)" if b_fol["est"] else ""), "is_likely": False, "bus": b_fol})
 
     return window, all_live_before
 
 
 def render_route_preview_card(itin):
+    bar_segments = []
     rows_html = []
     for lg in itin.get("legs", []):
         mode = lg.get("mode", "WALK").upper()
@@ -454,26 +654,35 @@ def render_route_preview_card(itin):
 
         if mode == "WALK":
             dist_m = round(lg.get("distance", 0))
-            badge = "<span class='pill' style='background:#2ECC7122; color:#2ECC71;'>🚶 Walk</span>"
-            desc = f"To <strong>{t_name}</strong> <span style='opacity:0.65;'>({dist_m}m)</span>"
+            seg_color = "#2ECC71"
+            badge = f"<span class='mode-badge' style='background:#2ECC7120; color:#2ECC71;'>🚶 Walk</span>"
+            desc = f"To <strong>{t_name}</strong> <span style='opacity:0.6;'>({dist_m}m)</span>"
         elif mode == "BUS":
-            badge = f"<span class='pill' style='background:#F39C1222; color:#F39C12;'>🚌 {route_short}</span>"
-            f_tag = f" <span class='code-tag'>{f_code}</span>" if f_code else ""
-            t_tag = f" <span class='code-tag'>{t_code}</span>" if t_code else ""
+            seg_color = "#F39C12"
+            badge = f"<span class='mode-badge' style='background:#F39C1220; color:#F39C12;'>🚌 {route_short}</span>"
+            f_tag = f" <span class='stop-code'>{f_code}</span>" if f_code else ""
+            t_tag = f" <span class='stop-code'>{t_code}</span>" if t_code else ""
             desc = f"<strong>{f_name}</strong>{f_tag} → <strong>{t_name}</strong>{t_tag}"
         else:
-            l_col = get_line_color(route_short, "#3498DB")
-            badge = f"<span class='pill' style='background:{l_col}24; color:{l_col};'>🚇 {route_short}</span>"
+            seg_color = get_line_color(route_short, "#3498DB")
+            badge = f"<span class='mode-badge' style='background:{seg_color}24; color:{seg_color};'>🚇 {route_short}</span>"
             desc = f"<strong>{f_name}</strong> → <strong>{t_name}</strong>"
 
+        bar_segments.append(f"<div style='flex:{dur_m}; background:{seg_color};'></div>")
         rows_html.append(
-            f"<div class='route-leg-row'>"
+            f"<div class='route-row'>"
             f"<div style='display:flex; align-items:center; gap:8px; flex-wrap:wrap;'>{badge}<span>{desc}</span></div>"
-            f"<div style='font-weight:700; opacity:0.75; white-space:nowrap;'>{dur_m}m</div>"
+            f"<div class='tnum' style='font-weight:700; opacity:0.75; white-space:nowrap;'>{dur_m}m</div>"
             f"</div>"
         )
 
-    st.markdown(f"<div class='route-preview-card'>{''.join(rows_html)}</div>", unsafe_allow_html=True)
+    html = (
+        f"<div class='route-card'>"
+        f"<div class='prop-bar'>{''.join(bar_segments)}</div>"
+        f"{''.join(rows_html)}"
+        f"</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
 
 
 def parse_itinerary_to_legs(itin):
@@ -561,9 +770,14 @@ def parse_itinerary_to_legs(itin):
 
 
 # ---------------- SESSION STATE ----------------
+qp = st.query_params
 if "depart_time" not in st.session_state:
     now_sgt = datetime.now(SGT)
     st.session_state.depart_time = time(now_sgt.hour, now_sgt.minute)
+if "origin_text" not in st.session_state:
+    st.session_state.origin_text = qp.get("fn", "")
+if "dest_text" not in st.session_state:
+    st.session_state.dest_text = qp.get("tn", "")
 if "itineraries" not in st.session_state:
     st.session_state.itineraries = []
 if "selected_itin_idx" not in st.session_state:
@@ -576,13 +790,20 @@ if "auto_expand_buses" not in st.session_state:
     st.session_state.auto_expand_buses = False
 
 # ---------------- HEADER ----------------
+now_clock = datetime.now(SGT).strftime("%H:%M")
 st.markdown(
-    """
-    <div class="app-header">
-        <div class="app-title">🚇 SG Transit Estimator</div>
-        <div class="app-sub">OneMap Routing • Live LTA Bus Timings • Full SG Station Buffers</div>
+    f"""
+<div class="nav-bar">
+  <div class="brand-wrap">
+    <div class="brand-icon">🚇</div>
+    <div>
+      <div class="brand-title">SG Transit</div>
+      <div class="brand-sub">OneMap · Live LTA · Full Station Depth</div>
     </div>
-    """,
+  </div>
+  <div class="live-pill tnum"><span class="pulse-dot"></span>SGT {now_clock}</div>
+</div>
+""",
     unsafe_allow_html=True,
 )
 
@@ -592,7 +813,6 @@ if auth_err:
     st.stop()
 
 # ---------------- AUTO-RESTORE FROM URL QUERY PARAMS ----------------
-qp = st.query_params
 if not st.session_state.itineraries and not st.session_state.get("restored_from_url"):
     if "s" in qp and "e" in qp:
         st.session_state.restored_from_url = True
@@ -612,14 +832,15 @@ if not st.session_state.itineraries and not st.session_state.get("restored_from_
         except Exception:
             pass
 
-# ---------------- SEARCH CARD ----------------
+# ---------------- SEARCH PANEL WITH SWAP ----------------
 with st.container(border=True):
-    col_from, col_to = st.columns(2)
-    with col_from:
+    s_col1, s_swap, s_col2 = st.columns([5, 1.1, 5])
+    with s_col1:
         origin_query = st.text_input(
-            "From",
-            value=qp.get("fn", ""),
+            "Origin",
+            key="origin_text",
             placeholder="Start (e.g. Hillview MRT)",
+            label_visibility="collapsed",
         )
         origin_matches = search_onemap_places(origin_query, token) if origin_query else []
         origin_choice = None
@@ -633,11 +854,20 @@ with st.container(border=True):
                 label_visibility="collapsed",
             )
 
-    with col_to:
+    with s_swap:
+        if st.button("⇄", help="Swap Start & Destination", use_container_width=True):
+            st.session_state.origin_text, st.session_state.dest_text = (
+                st.session_state.dest_text,
+                st.session_state.origin_text,
+            )
+            st.rerun()
+
+    with s_col2:
         dest_query = st.text_input(
-            "To",
-            value=qp.get("tn", ""),
-            placeholder="Destination (e.g. Stevens MRT)",
+            "Destination",
+            key="dest_text",
+            placeholder="To (e.g. Stevens MRT)",
+            label_visibility="collapsed",
         )
         dest_matches = search_onemap_places(dest_query, token) if dest_query else []
         dest_choice = None
@@ -651,7 +881,7 @@ with st.container(border=True):
                 label_visibility="collapsed",
             )
 
-    t_col1, t_col2, t_col3 = st.columns([2, 1, 2])
+    t_col1, t_col2, t_col3 = st.columns([2.2, 1.1, 2.7])
     with t_col1:
         dep_t = st.time_input("Depart", value=st.session_state.depart_time, step=60, label_visibility="collapsed")
         st.session_state.depart_time = dep_t
@@ -673,7 +903,7 @@ if fetch_clicked and origin_choice and dest_choice:
     dep_dt = datetime.combine(today_sgt, st.session_state.depart_time, tzinfo=SGT)
     start_ll = f"{origin_choice['LATITUDE']},{origin_choice['LONGITUDE']}"
     end_ll = f"{dest_choice['LATITUDE']},{dest_choice['LONGITUDE']}"
-    with st.spinner("Finding routes..."):
+    with st.spinner("Finding best routes..."):
         try:
             itins = fetch_onemap_routes(start_ll, end_ll, dep_dt, token)
             st.session_state.itineraries = itins
@@ -694,7 +924,7 @@ if fetch_clicked and origin_choice and dest_choice:
         except Exception as e:
             st.error(f"Routing error: {e}")
 
-# ---------------- CLEAN ROUTE SWITCHER + STRUCTURED PREVIEW CARD ----------------
+# ---------------- ROUTE SWITCHER & PROPORTIONAL PREVIEW ----------------
 if st.session_state.itineraries:
     pill_labels = []
     for idx, it in enumerate(st.session_state.itineraries):
@@ -812,7 +1042,7 @@ if st.session_state.active_legs:
         badge_color = get_line_color(leg["route"], style["color"]) if leg["mode"] in ["SUBWAY", "TRAM"] else style["color"]
         is_cal_leg = bool(cal and leg_idx == cal["leg_idx"])
 
-        # 1. MRT Station Entry or Interchange Transfer Buffer (before train)
+        # 1. MRT Station Entry or Interchange Transfer Buffer
         if use_station_buffers and not is_cal_leg and leg["mode"] in ["SUBWAY", "TRAM"]:
             stn_key = leg["from_name"].lower()
             is_interchange = prev_leg is not None and prev_leg["mode"] in ["SUBWAY", "TRAM"]
@@ -822,14 +1052,13 @@ if st.session_state.active_legs:
                     ic_end = cursor + timedelta(minutes=ic_min)
                     timeline_blocks.append(
                         {
-                            "type": "station_buf",
+                            "type": "connector",
                             "start": cursor,
                             "end": ic_end,
                             "duration": ic_min,
-                            "badge": "🔄 Transfer",
+                            "icon": "🔄",
                             "color": "#8E44AD",
-                            "title": f"Interchange Walk at {leg['from_name']}",
-                            "sub": "Platform-to-platform estimate",
+                            "title": f"Interchange walk at {leg['from_name']}",
                         }
                     )
                     cursor = ic_end
@@ -840,14 +1069,13 @@ if st.session_state.active_legs:
                     ent_end = cursor + timedelta(minutes=ent_min)
                     timeline_blocks.append(
                         {
-                            "type": "station_buf",
+                            "type": "connector",
                             "start": cursor,
                             "end": ent_end,
                             "duration": ent_min,
-                            "badge": "🔽 Station Entry",
+                            "icon": "🔽",
                             "color": "#5D6D7E",
-                            "title": f"Enter {leg['from_name']} to Platform",
-                            "sub": "Station depth estimate",
+                            "title": f"Enter {leg['from_name']} to platform",
                         }
                     )
                     cursor = ent_end
@@ -872,14 +1100,13 @@ if st.session_state.active_legs:
             w_end = cursor + timedelta(minutes=wait_m)
             timeline_blocks.append(
                 {
-                    "type": "wait",
+                    "type": "connector",
                     "start": cursor,
                     "end": w_end,
                     "duration": wait_m,
-                    "badge": "⏱️ Wait",
+                    "icon": "⏱️",
                     "color": "#95A5A6",
                     "title": f"Wait for {leg['route'] or style['name']}",
-                    "sub": "",
                 }
             )
             cursor = w_end
@@ -909,7 +1136,7 @@ if st.session_state.active_legs:
         if not is_cal_leg and leg["mode"] in ["BUS", "SUBWAY", "TRAM"]:
             worst_extra += max(0, headway_m - wait_m)
 
-        # 3. MRT Station Exit Buffer (only if NOT transferring directly to another MRT)
+        # 3. MRT Station Exit Buffer
         if use_station_buffers and leg["mode"] in ["SUBWAY", "TRAM"]:
             next_is_mrt = next_leg is not None and next_leg["mode"] in ["SUBWAY", "TRAM"]
             if not next_is_mrt:
@@ -918,14 +1145,13 @@ if st.session_state.active_legs:
                     ext_end = cursor + timedelta(minutes=ext_min)
                     timeline_blocks.append(
                         {
-                            "type": "station_buf",
+                            "type": "connector",
                             "start": cursor,
                             "end": ext_end,
                             "duration": ext_min,
-                            "badge": "🔼 Station Exit",
+                            "icon": "🔼",
                             "color": "#5D6D7E",
-                            "title": f"Exit {leg['to_name']} to Street",
-                            "sub": "Station depth estimate",
+                            "title": f"Exit {leg['to_name']} to street",
                         }
                     )
                     cursor = ext_end
@@ -935,14 +1161,13 @@ if st.session_state.active_legs:
         b_end = cursor + timedelta(minutes=extra_buffer)
         timeline_blocks.append(
             {
-                "type": "buffer",
+                "type": "connector",
                 "start": cursor,
                 "end": b_end,
                 "duration": extra_buffer,
-                "badge": "🛡️ Buffer",
+                "icon": "🛡️",
                 "color": "#7F8C8D",
-                "title": "Personal Safety Buffer",
-                "sub": "",
+                "title": "Personal safety buffer",
             }
         )
         cursor = b_end
@@ -953,55 +1178,94 @@ if st.session_state.active_legs:
     arrive_best = leave_dt + timedelta(minutes=total_move + extra_buffer)
     arrive_worst = arrive_real + timedelta(minutes=worst_extra)
 
-    # ---------------- HERO KPI STRIP ----------------
+    # ---------------- HERO ARRIVAL DASHBOARD ----------------
     start_lbl = "Synced Now" if cal else "Leave"
+    move_pct = max(5, round((total_move / max(1, total_mins)) * 100))
+    wait_pct = max(0, 100 - move_pct)
+
     st.markdown(
         f"""
-        <div class="kpi-grid">
-            <div class="kpi-box">
-                <div class="kpi-label">{start_lbl}</div>
-                <div class="kpi-val">{leave_dt.strftime('%H:%M')}</div>
-                <div class="kpi-delta">SGT</div>
-            </div>
-            <div class="kpi-box kpi-box-primary">
-                <div class="kpi-label">🎯 Realistic</div>
-                <div class="kpi-val">{arrive_real.strftime('%H:%M')}</div>
-                <div class="kpi-delta">{total_mins} min total</div>
-            </div>
-            <div class="kpi-box">
-                <div class="kpi-label">😬 If Missed</div>
-                <div class="kpi-val">{arrive_worst.strftime('%H:%M')}</div>
-                <div class="kpi-delta">+{worst_extra} min</div>
-            </div>
-        </div>
-        <div class="meta-strip">
-            <span>⚡ <strong>Best Case:</strong> {arrive_best.strftime('%H:%M')} ({total_move + extra_buffer}m)</span>
-            <span>🚶/🚇 <strong>Move:</strong> {total_move}m · ⏱️ <strong>Wait:</strong> {total_wait}m</span>
-        </div>
-        """,
+<div class="hero-grid">
+  <div class="hero-card">
+    <div class="hero-lbl">{start_lbl}</div>
+    <div class="hero-time">{leave_dt.strftime('%H:%M')}</div>
+    <div class="hero-sub">SGT</div>
+  </div>
+  <div class="hero-card hero-card-main">
+    <div class="hero-lbl">🎯 Realistic</div>
+    <div class="hero-time">{arrive_real.strftime('%H:%M')}</div>
+    <div class="hero-sub">{total_mins} min total</div>
+  </div>
+  <div class="hero-card">
+    <div class="hero-lbl">😬 If Missed</div>
+    <div class="hero-time">{arrive_worst.strftime('%H:%M')}</div>
+    <div class="hero-sub">+{worst_extra} min</div>
+  </div>
+</div>
+<div class="split-bar-wrap">
+  <div class="split-labels">
+    <span>⚡ <strong>Best Case:</strong> <span class="tnum">{arrive_best.strftime('%H:%M')}</span> ({total_move + extra_buffer}m)</span>
+    <span><strong>Move:</strong> {total_move}m · <strong>Wait:</strong> {total_wait}m</span>
+  </div>
+  <div class="split-track">
+    <div style="flex:{move_pct}; background:#3498DB;"></div>
+    <div style="flex:{max(1, wait_pct)}; background:rgba(128,128,128,0.28);"></div>
+  </div>
+</div>
+""",
         unsafe_allow_html=True,
     )
 
-    # ---------------- STEP-BY-STEP TIMELINE CARDS ----------------
-    for blk in timeline_blocks:
-        sub_txt = f" · {blk['sub']}" if blk["sub"] else ""
-        st.markdown(
-            f"""
-            <div class="leg-card" style="border-left-color: {blk['color']};">
-                <div class="leg-top">
-                    <div>
-                        <span class="pill" style="background:{blk['color']}22; color:{blk['color']}; margin-bottom:4px;">
-                            {blk['badge']}
-                        </span>
-                        <div class="leg-title">{blk['title']}</div>
-                        <div class="leg-sub">{blk['start'].strftime('%H:%M')} → {blk['end'].strftime('%H:%M')}{sub_txt}</div>
-                    </div>
-                    <div class="leg-dur">{blk['duration']}m</div>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    # ---------------- VERTICAL TRANSIT TIMELINE RAIL ----------------
+    total_blocks = len(timeline_blocks)
+    for b_idx, blk in enumerate(timeline_blocks):
+        is_last = b_idx == total_blocks - 1
+        line_html = "" if is_last else "<div class='tl-line'></div>"
+
+        if blk["type"] == "connector":
+            st.markdown(
+                f"""
+<div class="tl-item">
+  <div class="tl-rail">
+    <div class="tl-dot-sm" style="background:{blk['color']};"></div>
+    {line_html}
+  </div>
+  <div class="tl-content">
+    <div class="connector-pill">
+      <span>{blk['icon']} {blk['title']}</span>
+      <span class="tnum" style="opacity:0.78; font-weight:600;">{blk['start'].strftime('%H:%M')} · +{blk['duration']}m</span>
+    </div>
+  </div>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+        else:
+            sub_txt = f" · {blk['sub']}" if blk["sub"] else ""
+            st.markdown(
+                f"""
+<div class="tl-item">
+  <div class="tl-rail">
+    <div class="tl-dot" style="background:{blk['color']}; box-shadow: 0 0 0 3px {blk['color']}33;"></div>
+    {line_html}
+  </div>
+  <div class="tl-content">
+    <div class="leg-box" style="border-left: 3px solid {blk['color']};">
+      <div class="leg-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="mode-badge" style="background:{blk['color']}22; color:{blk['color']};">{blk['badge']}</span>
+          <span class="leg-clock">{blk['start'].strftime('%H:%M')} → {blk['end'].strftime('%H:%M')}</span>
+        </div>
+        <span class="leg-dur-pill">{blk['duration']}m</span>
+      </div>
+      <div class="leg-name">{blk['title']}</div>
+      <div class="leg-meta">{blk['end'].strftime('%H:%M')} arrive{sub_txt}</div>
+    </div>
+  </div>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
 
         # Clickable Live Bus Timings under every Bus leg
         if blk["type"] == "leg" and blk["mode"] == "BUS" and blk["stop_code"]:
@@ -1032,22 +1296,18 @@ if st.session_state.active_legs:
                             rel_txt = f"{diff_min}m wait"
 
                         load_txt = LOAD_LABELS.get(b["load"], "")
-                        slot_cls = "bus-slot bus-slot-likely" if item["is_likely"] else "bus-slot"
+                        card_cls = "bus-card bus-card-likely" if item["is_likely"] else "bus-card"
 
                         with cols[w_i]:
                             st.markdown(
                                 f"""
-                                <div class="{slot_cls}">
-                                    <div style="font-size:0.74rem; font-weight:700; opacity:0.8;">{item['role']}</div>
-                                    <div style="font-size:1.3rem; font-weight:800; margin:3px 0;">
-                                        {b['eta_dt'].strftime('%H:%M')}
-                                    </div>
-                                    <div style="font-size:0.8rem; font-weight:600;">{rel_txt}</div>
-                                    <div style="font-size:0.72rem; opacity:0.72; margin-top:3px;">
-                                        {load_txt} · {b['type']}
-                                    </div>
-                                </div>
-                                """,
+<div class="{card_cls}">
+  <div class="bus-role">{item['role']}</div>
+  <div class="bus-eta">{b['eta_dt'].strftime('%H:%M')}</div>
+  <div class="bus-wait">{rel_txt}</div>
+  <div class="bus-info">{load_txt} · {b['type']}</div>
+</div>
+""",
                                 unsafe_allow_html=True,
                             )
                             if st.button(
