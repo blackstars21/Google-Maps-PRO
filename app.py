@@ -13,6 +13,93 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
+# ---------------- NETWORK-WIDE MRT STATION BUFFERS (MINUTES) ----------------
+# Grouped by structural depth (Street Entrance <-> Platform Doors).
+# Move any station between tiers below to match your personal Apple Watch timings.
+_MRT_TIERS = {
+    # 1 min: Elevated / At-grade viaduct stations
+    1: [
+        "jurong east", "bukit batok", "bukit gombak", "choa chu kang", "yew tee",
+        "kranji", "marsiling", "admiralty", "sembawang", "canberra", "yishun",
+        "khatib", "yio chu kang", "ang mo kio", "pasir ris", "simei",
+        "tanah merah", "bedok", "kembangan", "eunos", "aljunied", "kallang",
+        "redhill", "queenstown", "commonwealth", "dover", "clementi",
+        "chinese garden", "lakeside", "boon lay", "pioneer", "joo koon",
+        "gul circle", "tuas crescent", "tuas west road", "tuas link",
+    ],
+    # 2 min: Standard underground (B2) & elevated-to-underground interchanges
+    2: [
+        "bishan", "braddell", "toa payoh", "novena", "somerset", "city hall",
+        "raffles place", "marina south pier", "paya lebar", "lavender",
+        "tanjong pagar", "tiong bahru", "buona vista", "expo", "clarke quay",
+        "farrer park", "boon keng", "potong pasir", "woodleigh", "kovan",
+        "hougang", "buangkok", "sengkang", "punggol", "punggol coast",
+        "nicoll highway", "stadium", "mountbatten", "dakota", "tai seng",
+        "bartley", "lorong chuan", "marymount", "farrer road", "holland village",
+        "one-north", "kent ridge", "haw par villa", "pasir panjang",
+        "labrador park", "telok blangah", "keppel", "telok ayer", "jalan besar",
+        "bendemeer", "geylang bahru", "mattar", "ubi", "kaki bukit",
+        "bedok north", "bedok reservoir", "tampines west", "tampines east",
+        "upper changi", "xilin", "woodlands north", "woodlands",
+        "woodlands south", "springleaf", "lentor", "mayflower", "upper thomson",
+        "tanjong rhu", "katong park", "tanjong katong", "marine parade",
+        "marine terrace", "siglap", "bayshore", "bedok south",
+    ],
+    # 3 min: Deep underground (B3-B4), long terminal walks & busy interchanges
+    3: [
+        "newton", "marina bay", "tampines", "bugis", "changi airport",
+        "harbourfront", "little india", "serangoon", "esplanade", "macpherson",
+        "caldecott", "botanic gardens", "cantonment", "prince edward road",
+        "bayfront", "bukit panjang", "cashew", "hillview", "hume",
+        "beauty world", "king albert park", "sixth avenue", "tan kah kee",
+        "stevens", "rochor", "downtown", "fort canning", "sungei bedok",
+        "bright hill", "napier", "orchard boulevard", "great world", "havelock",
+        "maxwell", "shenton way", "gardens by the bay",
+    ],
+    # 4 min: Ultra-deep (35m-43m) & mega multi-line interchanges
+    4: [
+        "bencoolen", "promenade", "bras basah", "chinatown", "dhoby ghaut",
+        "outram park", "orchard",
+    ],
+}
+
+STATION_BUFFERS = {f"{stn} mrt": mins for mins, names in _MRT_TIERS.items() for stn in names}
+
+# Platform-to-platform transfer times when changing between two consecutive MRT/LRT lines
+STATION_INTERCHANGE_BUFFERS = {
+    # Cross-platform / short escalator transfers
+    "city hall mrt": 1,
+    "raffles place mrt": 1,
+    "bayfront mrt": 1,
+    "tanah merah mrt": 1,
+    "jurong east mrt": 2,
+    # Standard underground linkway transfers
+    "bishan mrt": 3,
+    "paya lebar mrt": 3,
+    "buona vista mrt": 3,
+    "harbourfront mrt": 3,
+    "little india mrt": 3,
+    "stevens mrt": 3,
+    "macpherson mrt": 3,
+    "caldecott mrt": 3,
+    "expo mrt": 3,
+    "sungei bedok mrt": 3,
+    "woodlands mrt": 3,
+    "promenade mrt": 3,
+    # Long / multi-level / out-of-station transfers
+    "botanic gardens mrt": 4,
+    "bugis mrt": 4,
+    "chinatown mrt": 4,
+    "marina bay mrt": 4,
+    "newton mrt": 4,
+    "orchard mrt": 4,
+    "serangoon mrt": 4,
+    "bukit panjang mrt": 4,
+    "dhoby ghaut mrt": 5,
+    "outram park mrt": 5,
+    "tampines mrt": 5,  # Out-of-station tap transfer between EWL and DTL
+}
+
 # ---------------- CUSTOM AESTHETIC CSS ----------------
 st.markdown(
     """
@@ -22,26 +109,13 @@ st.markdown(
         padding-bottom: 3.5rem;
         max-width: 660px;
     }
-    /* Hide Streamlit default chrome clutter */
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
 
-    .app-header {
-        margin-bottom: 0.75rem;
-    }
-    .app-title {
-        font-size: 1.55rem;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        margin: 0;
-    }
-    .app-sub {
-        font-size: 0.85rem;
-        opacity: 0.65;
-        margin-top: 2px;
-    }
+    .app-header { margin-bottom: 0.75rem; }
+    .app-title { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
+    .app-sub { font-size: 0.85rem; opacity: 0.65; margin-top: 2px; }
 
-    /* Route Option Preview Card */
     .route-preview-card {
         background: rgba(128, 128, 128, 0.07);
         border: 1px solid rgba(128, 128, 128, 0.18);
@@ -59,13 +133,8 @@ st.markdown(
         font-size: 0.88rem;
         gap: 8px;
     }
-    .route-leg-row:last-child {
-        border-bottom: none;
-        padding-bottom: 0;
-    }
-    .route-leg-row:first-child {
-        padding-top: 0;
-    }
+    .route-leg-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .route-leg-row:first-child { padding-top: 0; }
     .pill {
         display: inline-flex;
         align-items: center;
@@ -85,7 +154,6 @@ st.markdown(
         border-radius: 5px;
     }
 
-    /* Hero KPI Strip */
     .kpi-grid {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -116,11 +184,7 @@ st.markdown(
         letter-spacing: -0.02em;
         margin: 2px 0;
     }
-    .kpi-delta {
-        font-size: 0.76rem;
-        opacity: 0.78;
-        font-weight: 600;
-    }
+    .kpi-delta { font-size: 0.76rem; opacity: 0.78; font-weight: 600; }
     .meta-strip {
         display: flex;
         justify-content: space-between;
@@ -134,7 +198,6 @@ st.markdown(
         margin-bottom: 14px;
     }
 
-    /* Timeline Leg Cards */
     .leg-card {
         border-left: 4px solid #4A90E2;
         background: rgba(128, 128, 128, 0.06);
@@ -142,30 +205,11 @@ st.markdown(
         border-radius: 0 12px 12px 0;
         margin-bottom: 8px;
     }
-    .leg-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 10px;
-    }
-    .leg-title {
-        font-size: 0.93rem;
-        font-weight: 700;
-        line-height: 1.3;
-    }
-    .leg-sub {
-        font-size: 0.8rem;
-        opacity: 0.72;
-        margin-top: 4px;
-    }
-    .leg-dur {
-        font-size: 0.92rem;
-        font-weight: 800;
-        white-space: nowrap;
-        opacity: 0.9;
-    }
+    .leg-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .leg-title { font-size: 0.93rem; font-weight: 700; line-height: 1.3; }
+    .leg-sub { font-size: 0.8rem; opacity: 0.72; margin-top: 4px; }
+    .leg-dur { font-size: 0.92rem; font-weight: 800; white-space: nowrap; opacity: 0.9; }
 
-    /* Live Bus Slots */
     .bus-slot {
         border: 1px solid rgba(128, 128, 128, 0.22);
         border-radius: 12px;
@@ -208,13 +252,11 @@ LOAD_LABELS = {"SEA": "🟢 Seats", "SDA": "🟡 Standing", "LSD": "🔴 Crowded
 
 
 def clean_stop_name(raw_name):
-    """Formats OneMap ALL-CAPS stop/station strings into readable Title Case."""
     if not raw_name:
         return ""
     s = raw_name.strip()
     if s.upper() in ["ORIGIN", "DESTINATION"]:
         return s.title()
-    # Clean up redundant MRT STATION suffix for sleeker display
     s_upper = s.upper()
     if s_upper.endswith(" MRT STATION"):
         s = s[: -len(" MRT STATION")].title() + " MRT"
@@ -222,14 +264,24 @@ def clean_stop_name(raw_name):
         s = s[: -len(" LRT STATION")].title() + " LRT"
     else:
         s = s.title()
-        # Keep common SG abbreviations uppercase
-        for abbr in ["Mrt", "Lrt", "Stn", "Opp", "Bef", "Aft", "Blk", "Ctrl", "Int", "Ter", "Rd", "Ave", "Dr", "Pk", "Sq", "Bt", "Tg", "Kg", "Jln", "Lor", "Upp"]:
-            s = s.replace(f" {abbr} ", f" {abbr.upper() if abbr in ['Mrt', 'Lrt'] else abbr} ")
+        for abbr in [
+            "Mrt", "Lrt", "Stn", "Opp", "Bef", "Aft", "Blk", "Ctrl",
+            "Int", "Ter", "Rd", "Ave", "Dr", "Pk", "Sq", "Bt", "Tg", "Kg", "Jln", "Lor", "Upp",
+        ]:
+            rep = abbr.upper() if abbr in ["Mrt", "Lrt"] else abbr
+            s = s.replace(f" {abbr} ", f" {rep} ")
             if s.startswith(f"{abbr} "):
-                s = (abbr.upper() if abbr in ["Mrt", "Lrt"] else abbr) + s[len(abbr):]
+                s = rep + s[len(abbr):]
             if s.endswith(f" {abbr}"):
-                s = s[: -len(abbr)] + (abbr.upper() if abbr in ["Mrt", "Lrt"] else abbr)
+                s = s[: -len(abbr)] + rep
     return s
+
+
+def lookup_station_buffer(cleaned_name, mode):
+    key = cleaned_name.lower().strip()
+    if key in STATION_BUFFERS:
+        return STATION_BUFFERS[key]
+    return 1 if mode == "TRAM" or key.endswith(" lrt") else 2
 
 
 def get_line_color(route_code, default_color):
@@ -349,7 +401,6 @@ def select_chronological_bus_window(arrivals, reach_stop_dt):
     if not arrivals:
         return [], False
 
-    # Calculate headway from live LTA buses (fallback to 15 min if only 1 bus exists)
     if len(arrivals) >= 2:
         headway = arrivals[-1]["eta_dt"] - arrivals[-2]["eta_dt"]
         if headway.total_seconds() < 120:
@@ -357,14 +408,12 @@ def select_chronological_bus_window(arrivals, reach_stop_dt):
     else:
         headway = timedelta(minutes=15)
 
-    # Extend the list with projected buses until we have at least 1 bus after reach_stop_dt + 1 next bus
     extended = [{"eta_dt": b["eta_dt"], "load": b["load"], "type": b["type"], "est": False} for b in arrivals]
     all_live_before = all(b["eta_dt"] < reach_stop_dt for b in extended)
 
     while extended[-1]["eta_dt"] < reach_stop_dt and len(extended) < 12:
         extended.append({"eta_dt": extended[-1]["eta_dt"] + headway, "load": "", "type": "Est.", "est": True})
 
-    # Ensure there is always a "Next" bus after the Most Likely bus
     likely_idx = next(i for i, b in enumerate(extended) if b["eta_dt"] >= reach_stop_dt)
     if likely_idx + 1 >= len(extended):
         extended.append({"eta_dt": extended[-1]["eta_dt"] + headway, "load": "", "type": "Est.", "est": True})
@@ -386,8 +435,8 @@ def select_chronological_bus_window(arrivals, reach_stop_dt):
 
     return window, all_live_before
 
+
 def render_route_preview_card(itin):
-    """Renders a clean, structured HTML card detailing all stops/stations of an itinerary."""
     rows_html = []
     for lg in itin.get("legs", []):
         mode = lg.get("mode", "WALK").upper()
@@ -405,7 +454,7 @@ def render_route_preview_card(itin):
 
         if mode == "WALK":
             dist_m = round(lg.get("distance", 0))
-            badge = f"<span class='pill' style='background:#2ECC7122; color:#2ECC71;'>🚶 Walk</span>"
+            badge = "<span class='pill' style='background:#2ECC7122; color:#2ECC71;'>🚶 Walk</span>"
             desc = f"To <strong>{t_name}</strong> <span style='opacity:0.65;'>({dist_m}m)</span>"
         elif mode == "BUS":
             badge = f"<span class='pill' style='background:#F39C1222; color:#F39C12;'>🚌 {route_short}</span>"
@@ -448,6 +497,8 @@ def parse_itinerary_to_legs(itin):
         num_stops = len(inter_stops) + 1 if mode in ["BUS", "SUBWAY", "TRAM"] else 0
 
         stations = []
+        entry_buf = 0
+        exit_buf = 0
         if mode in ["SUBWAY", "TRAM"]:
             leg_start_ms = lg.get("startTime", 0)
             leg_end_ms = lg.get("endTime", 0)
@@ -465,6 +516,9 @@ def parse_itinerary_to_legs(itin):
                 else:
                     rem_m = max(0, round(dur_min * ((total_hops - idx_n) / total_hops)))
                 stations.append({"name": node["name"], "rem_min": rem_m})
+
+            entry_buf = lookup_station_buffer(from_name, mode)
+            exit_buf = lookup_station_buffer(to_name, mode)
 
         wait_min = 0
         if i > 0 and mode in ["BUS", "SUBWAY", "TRAM"]:
@@ -499,6 +553,8 @@ def parse_itinerary_to_legs(itin):
                 "duration": dur_min,
                 "wait": wait_min,
                 "headway": 10 if mode == "BUS" else (5 if mode in ["SUBWAY", "TRAM"] else 0),
+                "entry_buf": entry_buf,
+                "exit_buf": exit_buf,
             }
         )
     return legs
@@ -524,7 +580,7 @@ st.markdown(
     """
     <div class="app-header">
         <div class="app-title">🚇 SG Transit Estimator</div>
-        <div class="app-sub">OneMap Routing • Live LTA Bus Timings • Custom Pace</div>
+        <div class="app-sub">OneMap Routing • Live LTA Bus Timings • Full SG Station Buffers</div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -714,9 +770,20 @@ if st.session_state.active_legs:
             st.caption("No MRT leg in this route")
 
     with ctrl_col2:
-        with st.expander("⚙️ Pace & Buffer", expanded=False):
-            walk_mult = st.slider("Walk Speed", 0.65, 1.35, 0.90, 0.05)
-            extra_buffer = st.number_input("Safety Buffer (m)", 0, 30, 0, 1)
+        with st.expander("⚙️ Pace & Station Buffers", expanded=False):
+            walk_speed = st.slider(
+                "Walk Speed (1.2x = faster)",
+                min_value=0.70,
+                max_value=1.50,
+                value=1.10,
+                step=0.05,
+            )
+            use_station_buffers = st.checkbox(
+                "Include MRT Entry/Exit Buffers",
+                value=True,
+                help="Adds structural entrance-to-platform walking minutes for all SG MRT stations.",
+            )
+            extra_buffer = st.number_input("Extra Safety Buffer (m)", 0, 30, 0, 1)
 
     # ---------------- TIMELINE COMPUTATION ----------------
     cal = st.session_state.calibration
@@ -735,19 +802,65 @@ if st.session_state.active_legs:
     worst_extra = 0
     timeline_blocks = []
 
-    for leg_idx in range(start_leg_idx, len(st.session_state.active_legs)):
-        leg = st.session_state.active_legs[leg_idx]
+    active_list = st.session_state.active_legs
+    for leg_idx in range(start_leg_idx, len(active_list)):
+        leg = active_list[leg_idx]
+        prev_leg = active_list[leg_idx - 1] if leg_idx > start_leg_idx else None
+        next_leg = active_list[leg_idx + 1] if leg_idx + 1 < len(active_list) else None
+
         style = MODE_STYLE.get(leg["mode"], MODE_STYLE["WALK"])
         badge_color = get_line_color(leg["route"], style["color"]) if leg["mode"] in ["SUBWAY", "TRAM"] else style["color"]
-
         is_cal_leg = bool(cal and leg_idx == cal["leg_idx"])
+
+        # 1. MRT Station Entry or Interchange Transfer Buffer (before train)
+        if use_station_buffers and not is_cal_leg and leg["mode"] in ["SUBWAY", "TRAM"]:
+            stn_key = leg["from_name"].lower()
+            is_interchange = prev_leg is not None and prev_leg["mode"] in ["SUBWAY", "TRAM"]
+            if is_interchange:
+                ic_min = STATION_INTERCHANGE_BUFFERS.get(stn_key, 3)
+                if ic_min > 0:
+                    ic_end = cursor + timedelta(minutes=ic_min)
+                    timeline_blocks.append(
+                        {
+                            "type": "station_buf",
+                            "start": cursor,
+                            "end": ic_end,
+                            "duration": ic_min,
+                            "badge": "🔄 Transfer",
+                            "color": "#8E44AD",
+                            "title": f"Interchange Walk at {leg['from_name']}",
+                            "sub": "Platform-to-platform estimate",
+                        }
+                    )
+                    cursor = ic_end
+                    total_move += ic_min
+            else:
+                ent_min = leg.get("entry_buf", 0)
+                if ent_min > 0:
+                    ent_end = cursor + timedelta(minutes=ent_min)
+                    timeline_blocks.append(
+                        {
+                            "type": "station_buf",
+                            "start": cursor,
+                            "end": ent_end,
+                            "duration": ent_min,
+                            "badge": "🔽 Station Entry",
+                            "color": "#5D6D7E",
+                            "title": f"Enter {leg['from_name']} to Platform",
+                            "sub": "Station depth estimate",
+                        }
+                    )
+                    cursor = ent_end
+                    total_move += ent_min
+
+        # 2. Main Leg (plus Wait before transit)
         if is_cal_leg:
             move_m = cal["rem_min"]
             wait_m = 0
             title_txt = f"{cal['station_name']} → {leg['to_name']}"
             sub_txt = "Calibrated remaining ride"
         else:
-            move_m = max(1, round(leg["duration"] * walk_mult)) if leg["mode"] == "WALK" else leg["duration"]
+            move_m = max(1, round(leg["duration"] / walk_speed)) if leg["mode"] == "WALK" else leg["duration"]
             wait_m = leg.get("wait", 0)
             title_txt = leg["title"]
             sub_txt = leg.get("subtitle", "")
@@ -795,6 +908,28 @@ if st.session_state.active_legs:
         total_move += move_m
         if not is_cal_leg and leg["mode"] in ["BUS", "SUBWAY", "TRAM"]:
             worst_extra += max(0, headway_m - wait_m)
+
+        # 3. MRT Station Exit Buffer (only if NOT transferring directly to another MRT)
+        if use_station_buffers and leg["mode"] in ["SUBWAY", "TRAM"]:
+            next_is_mrt = next_leg is not None and next_leg["mode"] in ["SUBWAY", "TRAM"]
+            if not next_is_mrt:
+                ext_min = leg.get("exit_buf", 0)
+                if ext_min > 0:
+                    ext_end = cursor + timedelta(minutes=ext_min)
+                    timeline_blocks.append(
+                        {
+                            "type": "station_buf",
+                            "start": cursor,
+                            "end": ext_end,
+                            "duration": ext_min,
+                            "badge": "🔼 Station Exit",
+                            "color": "#5D6D7E",
+                            "title": f"Exit {leg['to_name']} to Street",
+                            "sub": "Station depth estimate",
+                        }
+                    )
+                    cursor = ext_end
+                    total_move += ext_min
 
     if extra_buffer > 0:
         b_end = cursor + timedelta(minutes=extra_buffer)
@@ -883,7 +1018,7 @@ if st.session_state.active_legs:
                 else:
                     window, all_before = select_chronological_bus_window(arrivals, blk["reach_stop_dt"])
                     if all_before:
-                        st.caption(f"⚠️ All 3 current live buses arrive before **{reach_str}**.")
+                        st.caption(f"ℹ️ Live LTA buses arrive before **{reach_str}** — projecting upcoming buses from live headway.")
 
                     cols = st.columns(len(window))
                     for w_i, item in enumerate(window):
@@ -936,3 +1071,7 @@ if st.session_state.active_legs:
             if leg["mode"] in ["BUS", "SUBWAY", "TRAM"]:
                 leg["wait"] = ec2.number_input("Wait (m)", 0, 60, int(leg["wait"]), key=f"ed_w_{idx}")
                 leg["headway"] = ec3.number_input("Headway (m)", 0, 60, int(leg["headway"]), key=f"ed_h_{idx}")
+            if leg["mode"] in ["SUBWAY", "TRAM"]:
+                sc1, sc2 = st.columns(2)
+                leg["entry_buf"] = sc1.number_input("Entry Buf (m)", 0, 15, int(leg.get("entry_buf", 0)), key=f"ed_en_{idx}")
+                leg["exit_buf"] = sc2.number_input("Exit Buf (m)", 0, 15, int(leg.get("exit_buf", 0)), key=f"ed_ex_{idx}")
