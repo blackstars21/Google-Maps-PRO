@@ -362,6 +362,8 @@ def select_chronological_bus_window(arrivals, reach_stop_dt):
     window.append({"role": "🎯 Most Likely", "is_likely": True, "bus": arrivals[likely_idx]})
     if likely_idx + 1 < len(arrivals):
         window.append({"role": "⏩ Next", "is_likely": False, "bus": arrivals[likely_idx + 1]})
+    if likely_idx == 0 and len(arrivals) >= 3:
+        window.append({"role": "⏭️ Following", "is_likely": False, "bus": arrivals[2]})
     return window, False
 
 
