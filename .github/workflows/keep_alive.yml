@@ -28,7 +28,7 @@ jobs:
           import os
           from playwright.sync_api import sync_playwright
 
-          url = os.environ["APP_URL"]
+          url = os.environ["https://app-maps-pro-ekgwmmjvbzgfwvvkgtnvog.streamlit.app/"]
           with sync_playwright() as p:
               browser = p.chromium.launch(headless=True)
               page = browser.new_page()
