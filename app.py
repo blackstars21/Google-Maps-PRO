@@ -655,7 +655,7 @@ def render_route_preview_card(itin):
         if mode == "WALK":
             dist_m = round(lg.get("distance", 0))
             seg_color = "#2ECC71"
-            badge = f"<span class='mode-badge' style='background:#2ECC7120; color:#2ECC71;'>🚶 Walk</span>"
+            badge = "<span class='mode-badge' style='background:#2ECC7120; color:#2ECC71;'>🚶 Walk</span>"
             desc = f"To <strong>{t_name}</strong> <span style='opacity:0.6;'>({dist_m}m)</span>"
         elif mode == "BUS":
             seg_color = "#F39C12"
@@ -705,18 +705,23 @@ def parse_itinerary_to_legs(itin):
         inter_stops = lg.get("intermediateStops", [])
         num_stops = len(inter_stops) + 1 if mode in ["BUS", "SUBWAY", "TRAM"] else 0
 
-        stations = []
+        # Extract all stops/stations along Bus, MRT, or LRT legs for mid-journey calibration
+        stops = []
         entry_buf = 0
         exit_buf = 0
-        if mode in ["SUBWAY", "TRAM"]:
+        if mode in ["BUS", "SUBWAY", "TRAM"]:
             leg_start_ms = lg.get("startTime", 0)
             leg_end_ms = lg.get("endTime", 0)
-            all_nodes = [{"name": from_name, "ts": leg_start_ms}]
+            all_nodes = [{"name": from_name, "code": stop_code, "ts": leg_start_ms}]
             for s in inter_stops:
                 all_nodes.append(
-                    {"name": clean_stop_name(s.get("name", "Station")), "ts": s.get("arrival") or s.get("departure") or 0}
+                    {
+                        "name": clean_stop_name(s.get("name", "Stop")),
+                        "code": s.get("stopCode", ""),
+                        "ts": s.get("arrival") or s.get("departure") or 0,
+                    }
                 )
-            all_nodes.append({"name": to_name, "ts": leg_end_ms})
+            all_nodes.append({"name": to_name, "code": to_stop_code, "ts": leg_end_ms})
 
             total_hops = max(1, len(all_nodes) - 1)
             for idx_n, node in enumerate(all_nodes):
@@ -724,8 +729,10 @@ def parse_itinerary_to_legs(itin):
                     rem_m = max(0, round((leg_end_ms - node["ts"]) / 60000))
                 else:
                     rem_m = max(0, round(dur_min * ((total_hops - idx_n) / total_hops)))
-                stations.append({"name": node["name"], "rem_min": rem_m})
+                display_label = f"{node['name']} ({node['code']})" if mode == "BUS" and node["code"] else node["name"]
+                stops.append({"name": display_label, "rem_min": rem_m})
 
+        if mode in ["SUBWAY", "TRAM"]:
             entry_buf = lookup_station_buffer(from_name, mode)
             exit_buf = lookup_station_buffer(to_name, mode)
 
@@ -758,7 +765,7 @@ def parse_itinerary_to_legs(itin):
                 "to_name": to_name,
                 "stop_code": stop_code,
                 "num_stops": num_stops,
-                "stations": stations,
+                "stops": stops,
                 "duration": dur_min,
                 "wait": wait_min,
                 "headway": 10 if mode == "BUS" else (5 if mode in ["SUBWAY", "TRAM"] else 0),
@@ -955,38 +962,43 @@ if st.session_state.itineraries:
 
     render_route_preview_card(st.session_state.itineraries[st.session_state.selected_itin_idx])
 
-# ---------------- MID-JOURNEY MRT CALIBRATION & PACE CONTROLS ----------------
+# ---------------- MID-JOURNEY BUS & MRT CALIBRATION + PACE CONTROLS ----------------
 if st.session_state.active_legs:
-    mrt_station_options = []
+    transit_stop_options = []
     for l_idx, lg in enumerate(st.session_state.active_legs):
-        if lg["mode"] in ["SUBWAY", "TRAM"] and lg.get("stations"):
-            for stn in lg["stations"]:
-                mrt_station_options.append(
+        if lg["mode"] in ["BUS", "SUBWAY", "TRAM"] and lg.get("stops"):
+            icon = MODE_STYLE[lg["mode"]]["icon"]
+            for stp in lg["stops"]:
+                transit_stop_options.append(
                     {
                         "leg_idx": l_idx,
+                        "mode": lg["mode"],
+                        "icon": icon,
                         "route": lg["route"],
-                        "station_name": stn["name"],
-                        "rem_min": stn["rem_min"],
+                        "stop_name": stp["name"],
+                        "rem_min": stp["rem_min"],
                         "to_name": lg["to_name"],
                     }
                 )
 
     ctrl_col1, ctrl_col2 = st.columns(2)
     with ctrl_col1:
-        if mrt_station_options:
-            with st.expander("📍 On the MRT? Calibrate", expanded=bool(st.session_state.calibration)):
-                sel_stn = st.selectbox(
-                    "Current station",
-                    mrt_station_options,
-                    format_func=lambda x: f"{x['route']} · {x['station_name']} ({x['rem_min']}m left)",
+        if transit_stop_options:
+            with st.expander("📍 On Bus / MRT? Calibrate", expanded=bool(st.session_state.calibration)):
+                sel_stp = st.selectbox(
+                    "Current stop or station",
+                    transit_stop_options,
+                    format_func=lambda x: f"{x['icon']} {x['route']} · {x['stop_name']} ({x['rem_min']}m left)",
                     label_visibility="collapsed",
                 )
                 b_cal1, b_cal2 = st.columns([2, 1])
                 if b_cal1.button("Sync Now", type="primary", use_container_width=True):
                     st.session_state.calibration = {
-                        "leg_idx": sel_stn["leg_idx"],
-                        "station_name": sel_stn["station_name"],
-                        "rem_min": sel_stn["rem_min"],
+                        "leg_idx": sel_stp["leg_idx"],
+                        "mode": sel_stp["mode"],
+                        "route": sel_stp["route"],
+                        "stop_name": sel_stp["stop_name"],
+                        "rem_min": sel_stp["rem_min"],
                         "cal_dt": datetime.now(SGT),
                     }
                     fetch_lta_bus_arrivals.clear()
@@ -997,7 +1009,7 @@ if st.session_state.active_legs:
                     st.session_state.auto_expand_buses = False
                     st.rerun()
         else:
-            st.caption("No MRT leg in this route")
+            st.caption("No transit legs to calibrate")
 
     with ctrl_col2:
         with st.expander("⚙️ Pace & Station Buffers", expanded=False):
@@ -1021,7 +1033,11 @@ if st.session_state.active_legs:
     if cal:
         cursor = cal["cal_dt"]
         start_leg_idx = cal["leg_idx"]
-        st.info(f"📍 Synced at **{cal['station_name']}** ({cal['cal_dt'].strftime('%H:%M')}) — live bus ETAs refreshed.")
+        cal_icon = MODE_STYLE.get(cal["mode"], MODE_STYLE["SUBWAY"])["icon"]
+        st.info(
+            f"📍 Synced on **{cal_icon} {cal['route']}** at **{cal['stop_name']}** "
+            f"({cal['cal_dt'].strftime('%H:%M')}) — all following Bus & MRT timings updated."
+        )
     else:
         cursor = datetime.combine(today_sgt, st.session_state.depart_time, tzinfo=SGT)
         start_leg_idx = 0
@@ -1085,7 +1101,7 @@ if st.session_state.active_legs:
         if is_cal_leg:
             move_m = cal["rem_min"]
             wait_m = 0
-            title_txt = f"{cal['station_name']} → {leg['to_name']}"
+            title_txt = f"{cal['stop_name']} → {leg['to_name']}"
             sub_txt = "Calibrated remaining ride"
         else:
             move_m = max(1, round(leg["duration"] / walk_speed)) if leg["mode"] == "WALK" else leg["duration"]
@@ -1118,6 +1134,7 @@ if st.session_state.active_legs:
             {
                 "type": "leg",
                 "leg_idx": leg_idx,
+                "is_cal_leg": is_cal_leg,
                 "mode": leg["mode"],
                 "route": leg["route"],
                 "stop_code": leg["stop_code"],
@@ -1267,8 +1284,8 @@ if st.session_state.active_legs:
                 unsafe_allow_html=True,
             )
 
-        # Clickable Live Bus Timings under every Bus leg
-        if blk["type"] == "leg" and blk["mode"] == "BUS" and blk["stop_code"]:
+        # Clickable Live Bus Timings under every UPCOMING Bus leg (hidden for the bus you're already riding)
+        if blk["type"] == "leg" and blk["mode"] == "BUS" and blk["stop_code"] and not blk.get("is_cal_leg"):
             reach_str = blk["reach_stop_dt"].strftime("%H:%M")
             with st.expander(
                 f"📡 Live Bus {blk['route']} @ {blk['stop_code']} (Reach at {reach_str})",
