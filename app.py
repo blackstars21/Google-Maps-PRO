@@ -349,36 +349,42 @@ def select_chronological_bus_window(arrivals, reach_stop_dt):
     if not arrivals:
         return [], False
 
-    likely_idx = next((i for i, b in enumerate(arrivals) if b["eta_dt"] >= reach_stop_dt), None)
-    if likely_idx is None:
-        return [{"role": "Earlier", "is_likely": False, "bus": b} for b in arrivals], True
+    # Calculate headway from live LTA buses (fallback to 15 min if only 1 bus exists)
+    if len(arrivals) >= 2:
+        headway = arrivals[-1]["eta_dt"] - arrivals[-2]["eta_dt"]
+        if headway.total_seconds() < 120:
+            headway = timedelta(minutes=15)
+    else:
+        headway = timedelta(minutes=15)
+
+    # Extend the list with projected buses until we have at least 1 bus after reach_stop_dt + 1 next bus
+    extended = [{"eta_dt": b["eta_dt"], "load": b["load"], "type": b["type"], "est": False} for b in arrivals]
+    all_live_before = all(b["eta_dt"] < reach_stop_dt for b in extended)
+
+    while extended[-1]["eta_dt"] < reach_stop_dt and len(extended) < 12:
+        extended.append({"eta_dt": extended[-1]["eta_dt"] + headway, "load": "", "type": "Est.", "est": True})
+
+    # Ensure there is always a "Next" bus after the Most Likely bus
+    likely_idx = next(i for i, b in enumerate(extended) if b["eta_dt"] >= reach_stop_dt)
+    if likely_idx + 1 >= len(extended):
+        extended.append({"eta_dt": extended[-1]["eta_dt"] + headway, "load": "", "type": "Est.", "est": True})
 
     window = []
     if likely_idx > 0:
-        window.append({"role": "⏪ Earlier", "is_likely": False, "bus": arrivals[likely_idx - 1]})
+        b = extended[likely_idx - 1]
+        window.append({"role": "⏪ Earlier" + (" (Est.)" if b["est"] else ""), "is_likely": False, "bus": b})
 
-    window.append({"role": "🎯 Most Likely", "is_likely": True, "bus": arrivals[likely_idx]})
+    b_likely = extended[likely_idx]
+    window.append({"role": "🎯 Most Likely" + (" (Est.)" if b_likely["est"] else ""), "is_likely": True, "bus": b_likely})
 
-    if likely_idx + 1 < len(arrivals):
-        window.append({"role": "⏩ Next", "is_likely": False, "bus": arrivals[likely_idx + 1]})
-    elif len(arrivals) >= 2:
-        # Project NextBus4 using the live headway between the last two LTA buses
-        headway = arrivals[-1]["eta_dt"] - arrivals[-2]["eta_dt"]
-        if headway.total_seconds() > 60:
-            est_bus = {"eta_dt": arrivals[-1]["eta_dt"] + headway, "load": "", "type": "Est."}
-            window.append({"role": "⏩ Next (Est.)", "is_likely": False, "bus": est_bus})
+    b_next = extended[likely_idx + 1]
+    window.append({"role": "⏩ Next" + (" (Est.)" if b_next["est"] else ""), "is_likely": False, "bus": b_next})
 
-    if likely_idx == 0:
-        if len(arrivals) >= 3:
-            window.append({"role": "⏭️ Following", "is_likely": False, "bus": arrivals[2]})
-        elif len(arrivals) == 2:
-            headway = arrivals[1]["eta_dt"] - arrivals[0]["eta_dt"]
-            if headway.total_seconds() > 60:
-                est_bus = {"eta_dt": arrivals[1]["eta_dt"] + headway, "load": "", "type": "Est."}
-                window.append({"role": "⏭️ Following (Est.)", "is_likely": False, "bus": est_bus})
+    if likely_idx == 0 and len(extended) >= 3:
+        b_fol = extended[2]
+        window.append({"role": "⏭️ Following" + (" (Est.)" if b_fol["est"] else ""), "is_likely": False, "bus": b_fol})
 
-    return window, False
-
+    return window, all_live_before
 
 def render_route_preview_card(itin):
     """Renders a clean, structured HTML card detailing all stops/stations of an itinerary."""
