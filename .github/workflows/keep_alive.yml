@@ -21,7 +21,7 @@ jobs:
 
       - name: Open Streamlit App & Wait for WebSocket
         env:
-          APP_URL: "https://app-maps-pro-ekgwmmmjvbzgfwvvkgtmvog.streamlit.app/"
+            APP_URL: "https://PASTE-EXACT-COPIED-URL-HERE.streamlit.app/"
         run: |
           python - << 'EOF'
           import os
