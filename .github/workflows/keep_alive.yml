@@ -21,10 +21,11 @@ jobs:
 
       - name: Open Streamlit App & Wait for WebSocket
         env:
-            APP_URL: "https://app-maps-pro-ekgwmmjvbzgfwvvkgtnvog.streamlit.app/"
+          APP_URL: "https://app-maps-pro-ekgwmmmjvbzgfwvvkgtmvog.streamlit.app/"
         run: |
           python - << 'EOF'
           import os
+          import time
           from playwright.sync_api import sync_playwright
 
           url = os.environ["APP_URL"]
@@ -34,17 +35,39 @@ jobs:
               print(f"Navigating to {url}...")
               page.goto(url, wait_until="domcontentloaded", timeout=60000)
 
-              # Click wake-up button if the app is currently asleep
-              wake_btn = page.get_by_role("button", name="Yes, get this app back up!")
-              try:
-                  if wake_btn.is_visible(timeout=5000):
-                      print("App was sleeping. Clicking wake-up button...")
-                      wake_btn.click()
-              except Exception:
-                  pass
+              # Poll all frames (top-level + Streamlit Cloud inner iframe) for up to 90s
+              deadline = time.time() + 90
+              awake = False
+              while time.time() < deadline:
+                  for frame in page.frames:
+                      # If sleeping, click the wake-up button
+                      try:
+                          wake_btn = frame.locator("button:has-text('get this app back up')")
+                          if wake_btn.count() > 0 and wake_btn.first.is_visible():
+                              print("App was sleeping. Clicking wake-up button...")
+                              wake_btn.first.click()
+                              time.sleep(3)
+                      except Exception:
+                          pass
 
-              # Wait for Streamlit's main app container
-              page.wait_for_selector('[data-testid="stAppViewContainer"]', timeout=60000)
+                      # Check if Streamlit app container has mounted
+                      try:
+                          app_root = frame.locator('[data-testid="stAppViewContainer"], [data-testid="stApp"]')
+                          if app_root.count() > 0:
+                              awake = True
+                              break
+                      except Exception:
+                          pass
+
+                  if awake:
+                      break
+                  time.sleep(2)
+
+              if not awake:
+                  print(f"Final URL: {page.url} | Title: {page.title()}")
+                  raise RuntimeError("Timed out waiting for Streamlit app container inside frames.")
+
+              # Keep WebSocket alive briefly so Streamlit registers active traffic
               page.wait_for_timeout(5000)
               print("App is awake and WebSocket connected!")
               browser.close()
