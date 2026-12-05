@@ -1,3 +1,4 @@
+import re
 import time as pytime
 from datetime import datetime, timedelta, time
 from zoneinfo import ZoneInfo
@@ -517,25 +518,133 @@ def get_onemap_token():
         return None, f"OneMap authentication error: {e}"
 
 
-def search_onemap_places(query, token):
-    if not query.strip():
+@st.cache_data(ttl=300, show_spinner=False)
+def search_places(query, token):
+    q = query.strip()
+    if not q:
         return []
+
+    # 1. Direct lat, lon coordinates pasted from Google Maps
+    coord_match = re.match(r"^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$", q)
+    if coord_match:
+        lat, lon = coord_match.group(1), coord_match.group(2)
+        return [
+            {
+                "SEARCHVAL": f"Pinned Location ({lat}, {lon})",
+                "POSTAL": "GPS",
+                "LATITUDE": lat,
+                "LONGITUDE": lon,
+                "SOURCE": "GPS",
+            }
+        ]
+
+    results = []
+    seen = set()
+
+    def _add(item):
+        key = (
+            item["SEARCHVAL"].lower().strip(),
+            round(float(item["LATITUDE"]), 3),
+            round(float(item["LONGITUDE"]), 3),
+        )
+        if key not in seen:
+            seen.add(key)
+            results.append(item)
+
+    # 2. Official OneMap Elastic Search (best for postal codes, HDB blocks, MRT exits)
     try:
         resp = requests.get(
             "https://www.onemap.gov.sg/api/common/elastic/search",
             headers={"Authorization": token},
             params={
-                "searchVal": query.strip(),
+                "searchVal": q,
                 "returnGeom": "Y",
                 "getAddrDetails": "Y",
                 "pageNum": 1,
             },
-            timeout=10,
+            timeout=8,
         )
         resp.raise_for_status()
-        return resp.json().get("results", [])[:6]
+        for r in resp.json().get("results", [])[:5]:
+            _add(
+                {
+                    "SEARCHVAL": r.get("SEARCHVAL", ""),
+                    "POSTAL": r.get("POSTAL", "NIL"),
+                    "LATITUDE": r.get("LATITUDE", ""),
+                    "LONGITUDE": r.get("LONGITUDE", ""),
+                    "SOURCE": "OneMap",
+                }
+            )
     except Exception:
-        return []
+        pass
+
+    # 3. OpenStreetMap Photon fallback (catches shops, gyms, cafes, malls & colloquial names)
+    if len(results) < 4:
+        try:
+            resp = requests.get(
+                "https://photon.komoot.io/api/",
+                params={
+                    "q": q,
+                    "lat": 1.3521,
+                    "lon": 103.8198,
+                    "bbox": "103.6,1.15,104.1,1.48",
+                    "limit": 6,
+                },
+                headers={"User-Agent": "SGTransitEstimator/1.0"},
+                timeout=6,
+            )
+            resp.raise_for_status()
+            for feat in resp.json().get("features", []):
+                coords = feat.get("geometry", {}).get("coordinates", [])
+                props = feat.get("properties", {})
+                if len(coords) < 2:
+                    continue
+                lon, lat = float(coords[0]), float(coords[1])
+                if not (1.15 <= lat <= 1.48 and 103.6 <= lon <= 104.1):
+                    continue
+                name = props.get("name") or props.get("street") or ""
+                if not name:
+                    continue
+                street = props.get("street", "")
+                label = f"{name} · {street}" if street and street.lower() not in name.lower() else name
+                postcode = props.get("postcode") or "OSM"
+                _add(
+                    {
+                        "SEARCHVAL": label,
+                        "POSTAL": postcode,
+                        "LATITUDE": str(lat),
+                        "LONGITUDE": str(lon),
+                        "SOURCE": "OSM",
+                    }
+                )
+        except Exception:
+            pass
+
+    # 4. Last-resort Nominatim fallback (handles rare POIs Photon misses)
+    if not results:
+        try:
+            resp = requests.get(
+                "https://nominatim.openstreetmap.org/search",
+                params={"q": q, "format": "json", "countrycodes": "sg", "limit": 5},
+                headers={"User-Agent": "SGTransitEstimator/1.0"},
+                timeout=6,
+            )
+            resp.raise_for_status()
+            for item in resp.json():
+                parts = [p.strip() for p in item.get("display_name", "").split(",")[:2]]
+                _add(
+                    {
+                        "SEARCHVAL": " · ".join(parts),
+                        "POSTAL": "OSM",
+                        "LATITUDE": str(item["lat"]),
+                        "LONGITUDE": str(item["lon"]),
+                        "SOURCE": "OSM",
+                    }
+                )
+        except Exception:
+            pass
+
+    return results[:8]
 
 
 def fetch_onemap_routes(start_latlon, end_latlon, depart_dt, token, max_walk=1000):
@@ -705,7 +814,6 @@ def parse_itinerary_to_legs(itin):
         inter_stops = lg.get("intermediateStops", [])
         num_stops = len(inter_stops) + 1 if mode in ["BUS", "SUBWAY", "TRAM"] else 0
 
-        # Extract all stops/stations along Bus, MRT, or LRT legs for mid-journey calibration
         stops = []
         entry_buf = 0
         exit_buf = 0
@@ -776,6 +884,30 @@ def parse_itinerary_to_legs(itin):
     return legs
 
 
+def compute_legs_total_mins(legs, walk_speed, use_station_buffers, extra_buffer):
+    total = 0
+    for i, leg in enumerate(legs):
+        prev_leg = legs[i - 1] if i > 0 else None
+        next_leg = legs[i + 1] if i + 1 < len(legs) else None
+
+        if use_station_buffers and leg["mode"] in ["SUBWAY", "TRAM"]:
+            is_interchange = prev_leg is not None and prev_leg["mode"] in ["SUBWAY", "TRAM"]
+            if is_interchange:
+                total += STATION_INTERCHANGE_BUFFERS.get(leg["from_name"].lower(), 3)
+            else:
+                total += leg.get("entry_buf", 0)
+
+        move_m = max(1, round(leg["duration"] / walk_speed)) if leg["mode"] == "WALK" else leg["duration"]
+        total += leg.get("wait", 0) + move_m
+
+        if use_station_buffers and leg["mode"] in ["SUBWAY", "TRAM"]:
+            next_is_mrt = next_leg is not None and next_leg["mode"] in ["SUBWAY", "TRAM"]
+            if not next_is_mrt:
+                total += leg.get("exit_buf", 0)
+
+    return total + extra_buffer
+
+
 # ---------------- SESSION STATE ----------------
 qp = st.query_params
 if "depart_time" not in st.session_state:
@@ -795,6 +927,12 @@ if "calibration" not in st.session_state:
     st.session_state.calibration = None
 if "auto_expand_buses" not in st.session_state:
     st.session_state.auto_expand_buses = False
+if "walk_speed" not in st.session_state:
+    st.session_state.walk_speed = 1.10
+if "use_station_buffers" not in st.session_state:
+    st.session_state.use_station_buffers = True
+if "extra_buffer" not in st.session_state:
+    st.session_state.extra_buffer = 0
 
 # ---------------- HEADER ----------------
 now_clock = datetime.now(SGT).strftime("%H:%M")
@@ -839,25 +977,31 @@ if not st.session_state.itineraries and not st.session_state.get("restored_from_
         except Exception:
             pass
 
-# ---------------- SEARCH PANEL WITH SWAP ----------------
+# ---------------- SEARCH PANEL WITH HYBRID SEARCH & SWAP ----------------
+def _format_place_option(x):
+    name = clean_stop_name(x["SEARCHVAL"]) if x.get("SOURCE") == "OneMap" else x["SEARCHVAL"]
+    postal = x.get("POSTAL", "NIL")
+    if postal and postal != "NIL":
+        return f"{name} ({postal})"
+    return name
+
+
 with st.container(border=True):
     s_col1, s_swap, s_col2 = st.columns([5, 1.1, 5])
     with s_col1:
         origin_query = st.text_input(
             "Origin",
             key="origin_text",
-            placeholder="Start (e.g. Hillview MRT)",
+            placeholder="Start (place, postal, or lat,lon)",
             label_visibility="collapsed",
         )
-        origin_matches = search_onemap_places(origin_query, token) if origin_query else []
+        origin_matches = search_places(origin_query, token) if origin_query else []
         origin_choice = None
         if origin_matches:
             origin_choice = st.selectbox(
                 "Start match",
                 origin_matches,
-                format_func=lambda x: f"{clean_stop_name(x['SEARCHVAL'])} ({x['POSTAL']})"
-                if x.get("POSTAL") != "NIL"
-                else clean_stop_name(x["SEARCHVAL"]),
+                format_func=_format_place_option,
                 label_visibility="collapsed",
             )
 
@@ -873,18 +1017,16 @@ with st.container(border=True):
         dest_query = st.text_input(
             "Destination",
             key="dest_text",
-            placeholder="To (e.g. Stevens MRT)",
+            placeholder="To (place, postal, or lat,lon)",
             label_visibility="collapsed",
         )
-        dest_matches = search_onemap_places(dest_query, token) if dest_query else []
+        dest_matches = search_places(dest_query, token) if dest_query else []
         dest_choice = None
         if dest_matches:
             dest_choice = st.selectbox(
                 "Dest match",
                 dest_matches,
-                format_func=lambda x: f"{clean_stop_name(x['SEARCHVAL'])} ({x['POSTAL']})"
-                if x.get("POSTAL") != "NIL"
-                else clean_stop_name(x["SEARCHVAL"]),
+                format_func=_format_place_option,
                 label_visibility="collapsed",
             )
 
@@ -931,17 +1073,26 @@ if fetch_clicked and origin_choice and dest_choice:
         except Exception as e:
             st.error(f"Routing error: {e}")
 
-# ---------------- ROUTE SWITCHER & PROPORTIONAL PREVIEW ----------------
+# ---------------- ROUTE SWITCHER (WITH BUFFERED TIMINGS) & PREVIEW ----------------
 if st.session_state.itineraries:
     pill_labels = []
+    ws = st.session_state.walk_speed
+    use_buf = st.session_state.use_station_buffers
+    ext_buf = st.session_state.extra_buffer
+
     for idx, it in enumerate(st.session_state.itineraries):
-        mins = round(it.get("duration", 0) / 60)
+        legs_for_pill = (
+            st.session_state.active_legs
+            if (idx == st.session_state.selected_itin_idx and st.session_state.active_legs)
+            else parse_itinerary_to_legs(it)
+        )
+        final_mins = compute_legs_total_mins(legs_for_pill, ws, use_buf, ext_buf)
         transit_icons = " → ".join(
             f"{MODE_STYLE.get(l['mode'], MODE_STYLE['WALK'])['icon']}{l.get('routeShortName') or ''}"
             for l in it.get("legs", [])
             if l.get("mode", "").upper() != "WALK"
         )
-        pill_labels.append(f"Option {idx + 1} · {mins}m ({transit_icons})")
+        pill_labels.append(f"Option {idx + 1} · {final_mins}m ({transit_icons})")
 
     selected_pill = st.segmented_control(
         "Route Options",
@@ -1017,15 +1168,15 @@ if st.session_state.active_legs:
                 "Walk Speed (1.2x = faster)",
                 min_value=0.70,
                 max_value=1.50,
-                value=1.10,
                 step=0.05,
+                key="walk_speed",
             )
             use_station_buffers = st.checkbox(
                 "Include MRT Entry/Exit Buffers",
-                value=True,
                 help="Adds structural entrance-to-platform walking minutes for all SG MRT stations.",
+                key="use_station_buffers",
             )
-            extra_buffer = st.number_input("Extra Safety Buffer (m)", 0, 30, 0, 1)
+            extra_buffer = st.number_input("Extra Safety Buffer (m)", 0, 30, step=1, key="extra_buffer")
 
     # ---------------- TIMELINE COMPUTATION ----------------
     cal = st.session_state.calibration
@@ -1216,7 +1367,7 @@ if st.session_state.active_legs:
   <div class="hero-card">
     <div class="hero-lbl">😬 If Missed</div>
     <div class="hero-time">{arrive_worst.strftime('%H:%M')}</div>
-    <div class="hero-sub">+{worst_extra} min</div>
+    <div class="hero-sub">{total_mins + worst_extra} min total</div>
   </div>
 </div>
 <div class="split-bar-wrap">
