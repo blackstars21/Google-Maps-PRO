@@ -526,6 +526,34 @@ def fetch_lta_bus_arrivals(stop_code, service_no):
     except Exception as e:
         return None, f"LTA API error: {e}"
 
+@st.cache_data(ttl=20, show_spinner=False)
+def fetch_lta_all_buses_at_stop(stop_code):
+    """Fetches next arrival for EVERY bus service at a stop in one LTA API call."""
+    lta_key = st.secrets.get("LTA_ACCOUNT_KEY", "")
+    if not lta_key or not stop_code:
+        return []
+    try:
+        resp = requests.get(
+            "https://datamall2.mytransport.sg/ltaodataservice/v3/BusArrival",
+            headers={"AccountKey": lta_key, "accept": "application/json"},
+            params={"BusStopCode": str(stop_code).strip()},
+            timeout=8,
+        )
+        resp.raise_for_status()
+        out = []
+        for svc in resp.json().get("Services", []):
+            svc_no = svc.get("ServiceNo", "")
+            arrivals = []
+            for slot in ["NextBus", "NextBus2", "NextBus3"]:
+                eta_str = svc.get(slot, {}).get("EstimatedArrival", "")
+                if eta_str:
+                    arrivals.append(datetime.fromisoformat(eta_str).astimezone(SGT))
+            if svc_no and arrivals:
+                arrivals.sort()
+                out.append({"service": svc_no, "arrivals": arrivals})
+        return out
+    except Exception:
+        return []
 
 def select_chronological_bus_window(arrivals, reach_stop_dt):
     if not arrivals:
@@ -1537,4 +1565,36 @@ if st.session_state.active_legs:
 
                         if st.button("🔄 Refresh Bus ETAs", key=f"ref_bus_{blk['leg_idx']}"):
                             fetch_lta_bus_arrivals.clear()
+                            fetch_lta_all_buses_at_stop.clear()
                             st.rerun()
+
+                        # Other buses at the same stop (useful for shared corridors)
+                        all_svcs = fetch_lta_all_buses_at_stop(blk["stop_code"])
+                        other_buses = []
+                        for s in all_svcs:
+                            if s["service"] == str(blk["route"]):
+                                continue
+                            next_eta = next(
+                                (t for t in s["arrivals"] if t >= blk["reach_stop_dt"] - timedelta(minutes=1)),
+                                None,
+                            )
+                            if next_eta:
+                                wait_m = max(0, round((next_eta - blk["reach_stop_dt"]).total_seconds() / 60))
+                                other_buses.append((wait_m, next_eta, s["service"]))
+
+                        other_buses.sort(key=lambda x: (x[0], x[2]))
+                        if other_buses:
+                            st.divider()
+                            st.caption(f"Other buses at {blk['stop_code']} (tap to switch if same corridor):")
+                            o_cols = st.columns(3)
+                            for o_i, (o_wait, o_eta, o_svc) in enumerate(other_buses[:6]):
+                                with o_cols[o_i % 3]:
+                                    if st.button(
+                                        f"🚌 {o_svc} · {o_eta.strftime('%H:%M')} ({o_wait}m)",
+                                        key=f"sw_bus_{blk['leg_idx']}_{o_svc}",
+                                        use_container_width=True,
+                                    ):
+                                        st.session_state.active_legs[blk["leg_idx"]]["route"] = o_svc
+                                        st.session_state.active_legs[blk["leg_idx"]]["wait"] = o_wait
+                                        st.session_state.active_legs[blk["leg_idx"]]["live_injected"] = True
+                                        st.rerun()
