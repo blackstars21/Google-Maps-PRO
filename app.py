@@ -598,26 +598,44 @@ def search_places(query, token):
     return results[:8]
 
 
-def fetch_onemap_routes(start_latlon, end_latlon, depart_dt, token, max_walk=1000):
-    params = {
-        "start": start_latlon,
-        "end": end_latlon,
-        "routeType": "pt",
-        "date": depart_dt.strftime("%m-%d-%Y"),
-        "time": depart_dt.strftime("%H:%M:%S"),
-        "mode": "TRANSIT",
-        "maxWalkDistance": str(max_walk),
-        "numItineraries": "3",
-    }
-    resp = requests.get(
-        "https://www.onemap.gov.sg/api/public/routingsvc/route",
-        headers={"Authorization": token},
-        params=params,
-        timeout=15,
-    )
-    resp.raise_for_status()
-    data = resp.json()
-    return data.get("plan", {}).get("itineraries", [])
+def fetch_onemap_routes(start_latlon, end_latlon, depart_dt, token, max_walk=2000):
+    combined = []
+    seen_sigs = set()
+
+    for pt_mode, count in [("TRANSIT", "3"), ("RAIL", "2")]:
+        params = {
+            "start": start_latlon,
+            "end": end_latlon,
+            "routeType": "pt",
+            "date": depart_dt.strftime("%m-%d-%Y"),
+            "time": depart_dt.strftime("%H:%M:%S"),
+            "mode": pt_mode,
+            "maxWalkDistance": str(max_walk),
+            "numItineraries": count,
+        }
+        try:
+            resp = requests.get(
+                "https://www.onemap.gov.sg/api/public/routingsvc/route",
+                headers={"Authorization": token},
+                params=params,
+                timeout=15,
+            )
+            if resp.status_code != 200:
+                continue
+            for itin in resp.json().get("plan", {}).get("itineraries", []):
+                # Deduplicate by sequence of transit routes (e.g. ('TE', 'NE'))
+                sig = tuple(
+                    (lg.get("mode"), lg.get("routeShortName") or lg.get("route") or "")
+                    for lg in itin.get("legs", [])
+                    if lg.get("mode", "").upper() != "WALK"
+                )
+                if sig not in seen_sigs:
+                    seen_sigs.add(sig)
+                    combined.append(itin)
+        except Exception:
+            continue
+
+    return combined
 
 
 @st.cache_data(ttl=20, show_spinner=False)
@@ -935,6 +953,7 @@ def _load_and_rank_itineraries(itins, dep_dt):
     ]
     paired = list(zip(itins, parsed))
     paired.sort(key=lambda pair: compute_route_score(pair[1], ws, use_buf, ext_buf, hw)[:2])
+    paired = paired[:3]
     st.session_state.itineraries = [p[0] for p in paired]
     st.session_state.parsed_options = [p[1] for p in paired]
 
