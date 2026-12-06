@@ -1445,24 +1445,23 @@ if st.session_state.active_legs:
             st.markdown(
                 f"""
 <div class="tl-item">
-  <div class="tl-rail">
-    <div class="tl-dot" style="background:{blk['color']}; box-shadow: 0 0 0 3px {blk['color']}33;"></div>
-    {line_html}
-  </div>
-  <div class="tl-content">
-    <div class="leg-box" style="border-left: 3px solid {blk['color']};">
-      <div class="leg-header">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span class="mode-badge" style="background:{blk['color']}22; color:{blk['color']};">{blk['badge']}</span>
-          <span class="leg-clock">{blk['start'].strftime('%H:%M')} → {blk['end'].strftime('%H:%M')}</span>
-        </div>
-        <span class="leg-dur-pill">{blk['duration']}m</span>
-      </div>
-      <div class="leg-name">{blk['title']}</div>
-      <div class="leg-meta">{blk['end'].strftime('%H:%M')} arrive{sub_txt}</div>
-      {live_strip_html}
-    </div>
-  </div>
+<div class="tl-rail">
+<div class="tl-dot" style="background:{blk['color']}; box-shadow: 0 0 0 3px {blk['color']}33;"></div>
+{line_html}
+</div>
+<div class="tl-content">
+<div class="leg-box" style="border-left: 3px solid {blk['color']};">
+<div class="leg-header">
+<div style="display:flex; align-items:center; gap:8px;">
+<span class="mode-badge" style="background:{blk['color']}22; color:{blk['color']};">{blk['badge']}</span>
+<span class="leg-clock">{blk['start'].strftime('%H:%M')} → {blk['end'].strftime('%H:%M')}</span>
+</div>
+<span class="leg-dur-pill">{blk['duration']}m</span>
+</div>
+<div class="leg-name">{blk['title']}</div>
+<div class="leg-meta">{blk['end'].strftime('%H:%M')} arrive{sub_txt}</div>{live_strip_html}
+</div>
+</div>
 </div>
 """,
                 unsafe_allow_html=True,
