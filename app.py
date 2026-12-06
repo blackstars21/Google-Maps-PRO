@@ -992,8 +992,8 @@ def _format_place_option(x):
 
 if st.session_state.itineraries and not st.session_state.search_expanded:
     bar_c1, bar_c2 = st.columns([4.2, 1.2])
-    orig_lbl = clean_stop_name(st.session_state.origin_text) or "Origin"
-    dest_lbl = clean_stop_name(st.session_state.dest_text) or "Destination"
+    orig_lbl = clean_stop_name(st.session_state.active_origin_name) or "Origin"
+    dest_lbl = clean_stop_name(st.session_state.active_dest_name) or "Destination"
     with bar_c1:
         st.markdown(
             f"<div class='summary-bar'><span>{orig_lbl} → {dest_lbl}</span>"
@@ -1002,6 +1002,8 @@ if st.session_state.itineraries and not st.session_state.search_expanded:
         )
     with bar_c2:
         if st.button("Modify", use_container_width=True):
+            st.session_state.origin_text = st.session_state.active_origin_name
+            st.session_state.dest_text = st.session_state.active_dest_name
             st.session_state.search_expanded = True
             st.rerun()
 else:
