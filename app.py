@@ -598,11 +598,11 @@ def search_places(query, token):
     return results[:8]
 
 
-def fetch_onemap_routes(start_latlon, end_latlon, depart_dt, token, max_walk=2000):
+def fetch_onemap_routes(start_latlon, end_latlon, depart_dt, token, max_walk=2500):
     combined = []
     seen_sigs = set()
 
-    for pt_mode, count in [("TRANSIT", "3"), ("RAIL", "2")]:
+    for pt_mode, count in [("TRANSIT", "3"), ("RAIL", "3")]:
         params = {
             "start": start_latlon,
             "end": end_latlon,
@@ -896,6 +896,10 @@ if "origin_text" not in st.session_state:
     st.session_state.origin_text = qp.get("fn", "")
 if "dest_text" not in st.session_state:
     st.session_state.dest_text = qp.get("tn", "")
+if "active_origin_name" not in st.session_state:
+    st.session_state.active_origin_name = qp.get("fn", "")
+if "active_dest_name" not in st.session_state:
+    st.session_state.active_dest_name = qp.get("tn", "")
 if "itineraries" not in st.session_state:
     st.session_state.itineraries = []
 if "parsed_options" not in st.session_state:
@@ -1073,6 +1077,8 @@ else:
                     st.session_state.calibration = None
                     st.session_state.search_expanded = False
 
+                    st.session_state.active_origin_name = origin_choice["SEARCHVAL"]
+                    st.session_state.active_dest_name = dest_choice["SEARCHVAL"]
                     st.query_params["s"] = start_ll
                     st.query_params["e"] = end_ll
                     st.query_params["fn"] = origin_choice["SEARCHVAL"]
