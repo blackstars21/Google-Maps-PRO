@@ -908,6 +908,24 @@ def compute_legs_total_mins(legs, walk_speed, use_station_buffers, extra_buffer)
     return total + extra_buffer
 
 
+def compute_weighted_transfers(legs):
+    """Counts transfers, weighting transfers onto a BUS slightly higher (1.25 vs 1.0 for rail)."""
+    transit_legs = [lg for lg in legs if lg["mode"] in ["BUS", "SUBWAY", "TRAM"]]
+    if len(transit_legs) <= 1:
+        return 0.0
+    c_eff = 0.0
+    for next_lg in transit_legs[1:]:
+        c_eff += 1.25 if next_lg["mode"] == "BUS" else 1.0
+    return c_eff
+
+
+def compute_route_score(legs, walk_speed, use_station_buffers, extra_buffer, hassle_weight=1.0):
+    total_mins = compute_legs_total_mins(legs, walk_speed, use_station_buffers, extra_buffer)
+    c_eff = compute_weighted_transfers(legs)
+    penalty = hassle_weight * (1.5 * c_eff * c_eff + 1.5 * c_eff)
+    return total_mins + penalty, total_mins, c_eff
+
+
 # ---------------- SESSION STATE ----------------
 qp = st.query_params
 if "depart_time" not in st.session_state:
@@ -933,6 +951,8 @@ if "use_station_buffers" not in st.session_state:
     st.session_state.use_station_buffers = True
 if "extra_buffer" not in st.session_state:
     st.session_state.extra_buffer = 0
+if "hassle_weight" not in st.session_state:
+    st.session_state.hassle_weight = 1.0
 
 # ---------------- HEADER ----------------
 now_clock = datetime.now(SGT).strftime("%H:%M")
@@ -970,6 +990,15 @@ if not st.session_state.itineraries and not st.session_state.get("restored_from_
             dep_dt = datetime.combine(today_sgt, st.session_state.depart_time, tzinfo=SGT)
             itins = fetch_onemap_routes(qp["s"], qp["e"], dep_dt, token)
             if itins:
+                itins.sort(
+                    key=lambda it: compute_route_score(
+                        parse_itinerary_to_legs(it),
+                        st.session_state.walk_speed,
+                        st.session_state.use_station_buffers,
+                        st.session_state.extra_buffer,
+                        st.session_state.hassle_weight,
+                    )[:2]
+                )
                 r_idx = min(int(qp.get("r", "0")), len(itins) - 1)
                 st.session_state.itineraries = itins
                 st.session_state.selected_itin_idx = r_idx
@@ -1055,6 +1084,15 @@ if fetch_clicked and origin_choice and dest_choice:
     with st.spinner("Finding best routes..."):
         try:
             itins = fetch_onemap_routes(start_ll, end_ll, dep_dt, token)
+            itins.sort(
+                key=lambda it: compute_route_score(
+                    parse_itinerary_to_legs(it),
+                    st.session_state.walk_speed,
+                    st.session_state.use_station_buffers,
+                    st.session_state.extra_buffer,
+                    st.session_state.hassle_weight,
+                )[:2]
+            )
             st.session_state.itineraries = itins
             st.session_state.selected_itin_idx = 0
             st.session_state.active_legs = parse_itinerary_to_legs(itins[0]) if itins else []
@@ -1073,12 +1111,13 @@ if fetch_clicked and origin_choice and dest_choice:
         except Exception as e:
             st.error(f"Routing error: {e}")
 
-# ---------------- ROUTE SWITCHER (WITH BUFFERED TIMINGS) & PREVIEW ----------------
+# ---------------- ROUTE SWITCHER (RANKED BY BUFFERED TIME + TRANSFER HASSLE) ----------------
 if st.session_state.itineraries:
-    pill_labels = []
+    ranked = []
     ws = st.session_state.walk_speed
     use_buf = st.session_state.use_station_buffers
     ext_buf = st.session_state.extra_buffer
+    hw = st.session_state.hassle_weight
 
     for idx, it in enumerate(st.session_state.itineraries):
         legs_for_pill = (
@@ -1086,23 +1125,32 @@ if st.session_state.itineraries:
             if (idx == st.session_state.selected_itin_idx and st.session_state.active_legs)
             else parse_itinerary_to_legs(it)
         )
-        final_mins = compute_legs_total_mins(legs_for_pill, ws, use_buf, ext_buf)
+        score, final_mins, _ = compute_route_score(legs_for_pill, ws, use_buf, ext_buf, hw)
         transit_icons = " → ".join(
             f"{MODE_STYLE.get(l['mode'], MODE_STYLE['WALK'])['icon']}{l.get('routeShortName') or ''}"
             for l in it.get("legs", [])
             if l.get("mode", "").upper() != "WALK"
         )
-        pill_labels.append(f"Option {idx + 1} · {final_mins}m ({transit_icons})")
+        ranked.append((score, final_mins, idx, transit_icons))
+
+    ranked.sort(key=lambda x: (x[0], x[1]))
+
+    pill_labels = [
+        f"Option {rank + 1} · {final_mins}m ({icons})"
+        for rank, (_, final_mins, _, icons) in enumerate(ranked)
+    ]
+    idx_by_rank = [idx for _, _, idx, _ in ranked]
+    default_rank = idx_by_rank.index(st.session_state.selected_itin_idx)
 
     selected_pill = st.segmented_control(
         "Route Options",
         options=pill_labels,
-        default=pill_labels[st.session_state.selected_itin_idx],
+        default=pill_labels[default_rank],
         label_visibility="collapsed",
         selection_mode="single",
     )
     if selected_pill is not None:
-        chosen_idx = pill_labels.index(selected_pill)
+        chosen_idx = idx_by_rank[pill_labels.index(selected_pill)]
         if chosen_idx != st.session_state.selected_itin_idx:
             st.session_state.selected_itin_idx = chosen_idx
             st.session_state.active_legs = parse_itinerary_to_legs(st.session_state.itineraries[chosen_idx])
@@ -1177,6 +1225,14 @@ if st.session_state.active_legs:
                 key="use_station_buffers",
             )
             extra_buffer = st.number_input("Extra Safety Buffer (m)", 0, 30, step=1, key="extra_buffer")
+            st.slider(
+                "Transfer Hassle (0 = pure fastest)",
+                min_value=0.0,
+                max_value=2.0,
+                step=0.25,
+                key="hassle_weight",
+                help="Penalizes extra transfers quadratically (bus transfers weighted 1.25x).",
+            )
 
     # ---------------- TIMELINE COMPUTATION ----------------
     cal = st.session_state.calibration
