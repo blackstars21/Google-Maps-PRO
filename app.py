@@ -66,7 +66,6 @@ _MRT_TIERS = {
 
 STATION_BUFFERS = {f"{stn} mrt": mins for mins, names in _MRT_TIERS.items() for stn in names}
 
-# Platform-to-platform transfer times when changing between two consecutive MRT/LRT lines
 STATION_INTERCHANGE_BUFFERS = {
     "city hall mrt": 1,
     "raffles place mrt": 1,
@@ -109,7 +108,7 @@ html, body, [class*="css"] {
 }
 
 .block-container {
-    padding-top: 1.1rem;
+    padding-top: 0.9rem;
     padding-bottom: 4rem;
     max-width: 640px;
 }
@@ -126,7 +125,7 @@ html, body, [class*="css"] {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 4px 2px 12px 2px;
+    padding: 2px 2px 10px 2px;
 }
 .brand-wrap {
     display: flex;
@@ -134,24 +133,24 @@ html, body, [class*="css"] {
     gap: 10px;
 }
 .brand-icon {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     border-radius: 10px;
     background: linear-gradient(135deg, #005EC4 0%, #3498DB 100%);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.15rem;
+    font-size: 1.1rem;
     box-shadow: 0 4px 12px rgba(0, 94, 196, 0.28);
 }
 .brand-title {
-    font-size: 1.25rem;
+    font-size: 1.2rem;
     font-weight: 800;
     letter-spacing: -0.025em;
     line-height: 1.1;
 }
 .brand-sub {
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     opacity: 0.6;
     font-weight: 500;
 }
@@ -159,12 +158,12 @@ html, body, [class*="css"] {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 5px 10px;
+    padding: 4px 10px;
     border-radius: 999px;
     background: rgba(46, 204, 113, 0.12);
     border: 1px solid rgba(46, 204, 113, 0.28);
     color: #2ECC71;
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     font-weight: 700;
 }
 .pulse-dot {
@@ -175,34 +174,19 @@ html, body, [class*="css"] {
     box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.25);
 }
 
-/* Route Preview Card */
-.route-card {
-    background: rgba(128, 128, 128, 0.06);
+/* Collapsed Search Summary Bar */
+.summary-bar {
+    background: rgba(128, 128, 128, 0.07);
     border: 1px solid rgba(128, 128, 128, 0.16);
-    border-radius: 16px;
-    padding: 14px 16px;
-    margin: 8px 0 14px 0;
-}
-.prop-bar {
-    display: flex;
-    height: 6px;
-    border-radius: 999px;
-    overflow: hidden;
-    gap: 2px;
-    margin-bottom: 12px;
-    background: rgba(128, 128, 128, 0.12);
-}
-.route-row {
+    border-radius: 12px;
+    padding: 8px 12px;
+    font-size: 0.84rem;
+    font-weight: 600;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 7px 0;
-    border-bottom: 1px solid rgba(128, 128, 128, 0.10);
-    font-size: 0.85rem;
-    gap: 10px;
+    gap: 8px;
 }
-.route-row:last-child { border-bottom: none; padding-bottom: 0; }
-.route-row:first-of-type { padding-top: 0; }
 
 .mode-badge {
     display: inline-flex;
@@ -214,14 +198,6 @@ html, body, [class*="css"] {
     font-weight: 700;
     letter-spacing: 0.01em;
     white-space: nowrap;
-}
-.stop-code {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.72rem;
-    opacity: 0.75;
-    background: rgba(128, 128, 128, 0.14);
-    padding: 1px 5px;
-    border-radius: 4px;
 }
 
 /* Hero Arrival Dashboard */
@@ -235,18 +211,16 @@ html, body, [class*="css"] {
     background: rgba(128, 128, 128, 0.06);
     border: 1px solid rgba(128, 128, 128, 0.15);
     border-radius: 16px;
-    padding: 12px 10px;
+    padding: 11px 10px;
     text-align: center;
-    position: relative;
-    overflow: hidden;
 }
 .hero-card-main {
-    background: linear-gradient(180deg, rgba(52, 152, 219, 0.14) 0%, rgba(52, 152, 219, 0.05) 100%);
+    background: linear-gradient(180deg, rgba(52, 152, 219, 0.15) 0%, rgba(52, 152, 219, 0.05) 100%);
     border: 1.5px solid rgba(52, 152, 219, 0.55);
     box-shadow: 0 6px 20px rgba(52, 152, 219, 0.12);
 }
 .hero-lbl {
-    font-size: 0.69rem;
+    font-size: 0.68rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     opacity: 0.68;
@@ -255,50 +229,41 @@ html, body, [class*="css"] {
 .hero-time {
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 1.48rem;
+    font-size: 1.45rem;
     font-weight: 700;
     letter-spacing: -0.03em;
     margin: 3px 0 1px 0;
 }
-.hero-card-main .hero-time {
-    font-size: 1.65rem;
-}
-.hero-sub {
-    font-size: 0.73rem;
-    opacity: 0.75;
-    font-weight: 600;
-}
+.hero-card-main .hero-time { font-size: 1.62rem; }
+.hero-sub { font-size: 0.72rem; opacity: 0.76; font-weight: 600; }
 
 .split-bar-wrap {
     background: rgba(128, 128, 128, 0.05);
     border: 1px solid rgba(128, 128, 128, 0.12);
     border-radius: 12px;
     padding: 9px 12px;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
+}
+.prop-bar {
+    display: flex;
+    height: 6px;
+    border-radius: 999px;
+    overflow: hidden;
+    gap: 2px;
+    margin-bottom: 8px;
+    background: rgba(128, 128, 128, 0.12);
 }
 .split-labels {
     display: flex;
     justify-content: space-between;
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     opacity: 0.82;
-    margin-bottom: 6px;
     flex-wrap: wrap;
     gap: 6px;
 }
-.split-track {
-    display: flex;
-    height: 5px;
-    border-radius: 999px;
-    overflow: hidden;
-    gap: 2px;
-}
 
 /* Vertical Transit Timeline Rail */
-.tl-item {
-    display: flex;
-    gap: 12px;
-    position: relative;
-}
+.tl-item { display: flex; gap: 12px; position: relative; }
 .tl-rail {
     display: flex;
     flex-direction: column;
@@ -330,10 +295,7 @@ html, body, [class*="css"] {
     margin-top: 4px;
     margin-bottom: -14px;
 }
-.tl-content {
-    flex-grow: 1;
-    padding-bottom: 10px;
-}
+.tl-content { flex-grow: 1; padding-bottom: 10px; }
 .leg-box {
     background: rgba(128, 128, 128, 0.06);
     border: 1px solid rgba(128, 128, 128, 0.15);
@@ -362,18 +324,23 @@ html, body, [class*="css"] {
     border-radius: 999px;
     background: rgba(128, 128, 128, 0.14);
 }
-.leg-name {
-    font-size: 0.92rem;
-    font-weight: 700;
-    line-height: 1.35;
-}
-.leg-meta {
-    font-size: 0.76rem;
-    opacity: 0.68;
-    margin-top: 3px;
+.leg-name { font-size: 0.92rem; font-weight: 700; line-height: 1.35; }
+.leg-meta { font-size: 0.76rem; opacity: 0.68; margin-top: 3px; }
+
+.live-bus-strip {
+    margin-top: 8px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: rgba(243, 156, 18, 0.11);
+    border: 1px solid rgba(243, 156, 18, 0.30);
+    font-size: 0.77rem;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
 }
 
-/* Compact Connector Pill (Wait / Station Entry / Exit) */
 .connector-pill {
     display: flex;
     justify-content: space-between;
@@ -400,7 +367,7 @@ html, body, [class*="css"] {
     box-shadow: 0 4px 14px rgba(243, 156, 18, 0.14);
 }
 .bus-role {
-    font-size: 0.71rem;
+    font-size: 0.70rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.03em;
@@ -409,19 +376,12 @@ html, body, [class*="css"] {
 .bus-eta {
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 1.35rem;
+    font-size: 1.32rem;
     font-weight: 700;
     margin: 4px 0 2px 0;
 }
-.bus-wait {
-    font-size: 0.78rem;
-    font-weight: 700;
-}
-.bus-info {
-    font-size: 0.7rem;
-    opacity: 0.72;
-    margin-top: 4px;
-}
+.bus-wait { font-size: 0.78rem; font-weight: 700; }
+.bus-info { font-size: 0.70rem; opacity: 0.72; margin-top: 4px; }
 </style>
 """,
     unsafe_allow_html=True,
@@ -524,7 +484,6 @@ def search_places(query, token):
     if not q:
         return []
 
-    # 1. Direct lat, lon coordinates pasted from Google Maps
     coord_match = re.match(r"^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$", q)
     if coord_match:
         lat, lon = coord_match.group(1), coord_match.group(2)
@@ -551,17 +510,11 @@ def search_places(query, token):
             seen.add(key)
             results.append(item)
 
-    # 2. Official OneMap Elastic Search (best for postal codes, HDB blocks, MRT exits)
     try:
         resp = requests.get(
             "https://www.onemap.gov.sg/api/common/elastic/search",
             headers={"Authorization": token},
-            params={
-                "searchVal": q,
-                "returnGeom": "Y",
-                "getAddrDetails": "Y",
-                "pageNum": 1,
-            },
+            params={"searchVal": q, "returnGeom": "Y", "getAddrDetails": "Y", "pageNum": 1},
             timeout=8,
         )
         resp.raise_for_status()
@@ -578,7 +531,6 @@ def search_places(query, token):
     except Exception:
         pass
 
-    # 3. OpenStreetMap Photon fallback (catches shops, gyms, cafes, malls & colloquial names)
     if len(results) < 4:
         try:
             resp = requests.get(
@@ -620,7 +572,6 @@ def search_places(query, token):
         except Exception:
             pass
 
-    # 4. Last-resort Nominatim fallback (handles rare POIs Photon misses)
     if not results:
         try:
             resp = requests.get(
@@ -744,56 +695,6 @@ def select_chronological_bus_window(arrivals, reach_stop_dt):
     return window, all_live_before
 
 
-def render_route_preview_card(itin):
-    bar_segments = []
-    rows_html = []
-    for lg in itin.get("legs", []):
-        mode = lg.get("mode", "WALK").upper()
-        if mode not in MODE_STYLE:
-            mode = "SUBWAY" if "RAIL" in mode else "WALK"
-
-        dur_m = max(1, round(lg.get("duration", 60) / 60))
-        from_obj = lg.get("from", {})
-        to_obj = lg.get("to", {})
-        f_name = clean_stop_name(from_obj.get("name", "Origin"))
-        t_name = clean_stop_name(to_obj.get("name", "Destination"))
-        f_code = from_obj.get("stopCode", "")
-        t_code = to_obj.get("stopCode", "")
-        route_short = lg.get("routeShortName") or lg.get("route") or ""
-
-        if mode == "WALK":
-            dist_m = round(lg.get("distance", 0))
-            seg_color = "#2ECC71"
-            badge = "<span class='mode-badge' style='background:#2ECC7120; color:#2ECC71;'>🚶 Walk</span>"
-            desc = f"To <strong>{t_name}</strong> <span style='opacity:0.6;'>({dist_m}m)</span>"
-        elif mode == "BUS":
-            seg_color = "#F39C12"
-            badge = f"<span class='mode-badge' style='background:#F39C1220; color:#F39C12;'>🚌 {route_short}</span>"
-            f_tag = f" <span class='stop-code'>{f_code}</span>" if f_code else ""
-            t_tag = f" <span class='stop-code'>{t_code}</span>" if t_code else ""
-            desc = f"<strong>{f_name}</strong>{f_tag} → <strong>{t_name}</strong>{t_tag}"
-        else:
-            seg_color = get_line_color(route_short, "#3498DB")
-            badge = f"<span class='mode-badge' style='background:{seg_color}24; color:{seg_color};'>🚇 {route_short}</span>"
-            desc = f"<strong>{f_name}</strong> → <strong>{t_name}</strong>"
-
-        bar_segments.append(f"<div style='flex:{dur_m}; background:{seg_color};'></div>")
-        rows_html.append(
-            f"<div class='route-row'>"
-            f"<div style='display:flex; align-items:center; gap:8px; flex-wrap:wrap;'>{badge}<span>{desc}</span></div>"
-            f"<div class='tnum' style='font-weight:700; opacity:0.75; white-space:nowrap;'>{dur_m}m</div>"
-            f"</div>"
-        )
-
-    html = (
-        f"<div class='route-card'>"
-        f"<div class='prop-bar'>{''.join(bar_segments)}</div>"
-        f"{''.join(rows_html)}"
-        f"</div>"
-    )
-    st.markdown(html, unsafe_allow_html=True)
-
-
 def parse_itinerary_to_legs(itin):
     legs = []
     raw_legs = itin.get("legs", [])
@@ -879,8 +780,51 @@ def parse_itinerary_to_legs(itin):
                 "headway": 10 if mode == "BUS" else (5 if mode in ["SUBWAY", "TRAM"] else 0),
                 "entry_buf": entry_buf,
                 "exit_buf": exit_buf,
+                "live_injected": False,
             }
         )
+    return legs
+
+
+def inject_live_bus_wait(legs, depart_dt, walk_speed, use_station_buffers):
+    """Auto-queries LTA for the first bus leg of a route and injects the live Most Likely wait."""
+    now_sgt = datetime.now(SGT)
+    # Only auto-inject live bus ETAs if departing within ~45 min of now
+    if abs((depart_dt - now_sgt).total_seconds()) > 2700:
+        return legs
+
+    cursor = depart_dt
+    for i, leg in enumerate(legs):
+        prev_leg = legs[i - 1] if i > 0 else None
+        next_leg = legs[i + 1] if i + 1 < len(legs) else None
+
+        if use_station_buffers and leg["mode"] in ["SUBWAY", "TRAM"]:
+            is_ic = prev_leg is not None and prev_leg["mode"] in ["SUBWAY", "TRAM"]
+            cursor += timedelta(
+                minutes=STATION_INTERCHANGE_BUFFERS.get(leg["from_name"].lower(), 3)
+                if is_ic
+                else leg.get("entry_buf", 0)
+            )
+
+        if leg["mode"] == "BUS" and leg["stop_code"]:
+            arrivals, err = fetch_lta_bus_arrivals(leg["stop_code"], leg["route"])
+            if arrivals and not err:
+                window, _ = select_chronological_bus_window(arrivals, cursor)
+                likely = next((w["bus"] for w in window if w["is_likely"]), None)
+                if likely:
+                    diff_m = max(0, round((likely["eta_dt"] - cursor).total_seconds() / 60))
+                    leg["wait"] = diff_m
+                    leg["live_injected"] = True
+            break
+
+        move_m = max(1, round(leg["duration"] / walk_speed)) if leg["mode"] == "WALK" else leg["duration"]
+        cursor += timedelta(minutes=leg.get("wait", 0) + move_m)
+
+        if use_station_buffers and leg["mode"] in ["SUBWAY", "TRAM"]:
+            next_is_mrt = next_leg is not None and next_leg["mode"] in ["SUBWAY", "TRAM"]
+            if not next_is_mrt:
+                cursor += timedelta(minutes=leg.get("exit_buf", 0))
+
     return legs
 
 
@@ -909,21 +853,20 @@ def compute_legs_total_mins(legs, walk_speed, use_station_buffers, extra_buffer)
 
 
 def compute_weighted_transfers(legs):
-    """Counts transfers, weighting transfers onto a BUS slightly higher (1.25 vs 1.0 for rail)."""
     transit_legs = [lg for lg in legs if lg["mode"] in ["BUS", "SUBWAY", "TRAM"]]
     if len(transit_legs) <= 1:
-        return 0.0
+        return 0.0, 0
     c_eff = 0.0
     for next_lg in transit_legs[1:]:
         c_eff += 1.25 if next_lg["mode"] == "BUS" else 1.0
-    return c_eff
+    return c_eff, len(transit_legs) - 1
 
 
 def compute_route_score(legs, walk_speed, use_station_buffers, extra_buffer, hassle_weight=1.0):
     total_mins = compute_legs_total_mins(legs, walk_speed, use_station_buffers, extra_buffer)
-    c_eff = compute_weighted_transfers(legs)
+    c_eff, raw_transfers = compute_weighted_transfers(legs)
     penalty = hassle_weight * (1.5 * c_eff * c_eff + 1.5 * c_eff)
-    return total_mins + penalty, total_mins, c_eff
+    return total_mins + penalty, total_mins, raw_transfers
 
 
 # ---------------- SESSION STATE ----------------
@@ -937,14 +880,16 @@ if "dest_text" not in st.session_state:
     st.session_state.dest_text = qp.get("tn", "")
 if "itineraries" not in st.session_state:
     st.session_state.itineraries = []
+if "parsed_options" not in st.session_state:
+    st.session_state.parsed_options = []
 if "selected_itin_idx" not in st.session_state:
     st.session_state.selected_itin_idx = 0
 if "active_legs" not in st.session_state:
     st.session_state.active_legs = []
 if "calibration" not in st.session_state:
     st.session_state.calibration = None
-if "auto_expand_buses" not in st.session_state:
-    st.session_state.auto_expand_buses = False
+if "search_expanded" not in st.session_state:
+    st.session_state.search_expanded = True
 if "walk_speed" not in st.session_state:
     st.session_state.walk_speed = 1.10
 if "use_station_buffers" not in st.session_state:
@@ -977,6 +922,23 @@ if auth_err:
     st.error(auth_err)
     st.stop()
 
+
+def _load_and_rank_itineraries(itins, dep_dt):
+    ws = st.session_state.walk_speed
+    use_buf = st.session_state.use_station_buffers
+    ext_buf = st.session_state.extra_buffer
+    hw = st.session_state.hassle_weight
+
+    parsed = [
+        inject_live_bus_wait(parse_itinerary_to_legs(it), dep_dt, ws, use_buf)
+        for it in itins
+    ]
+    paired = list(zip(itins, parsed))
+    paired.sort(key=lambda pair: compute_route_score(pair[1], ws, use_buf, ext_buf, hw)[:2])
+    st.session_state.itineraries = [p[0] for p in paired]
+    st.session_state.parsed_options = [p[1] for p in paired]
+
+
 # ---------------- AUTO-RESTORE FROM URL QUERY PARAMS ----------------
 if not st.session_state.itineraries and not st.session_state.get("restored_from_url"):
     if "s" in qp and "e" in qp:
@@ -990,38 +952,41 @@ if not st.session_state.itineraries and not st.session_state.get("restored_from_
             dep_dt = datetime.combine(today_sgt, st.session_state.depart_time, tzinfo=SGT)
             itins = fetch_onemap_routes(qp["s"], qp["e"], dep_dt, token)
             if itins:
-                itins.sort(
-                    key=lambda it: compute_route_score(
-                        parse_itinerary_to_legs(it),
-                        st.session_state.walk_speed,
-                        st.session_state.use_station_buffers,
-                        st.session_state.extra_buffer,
-                        st.session_state.hassle_weight,
-                    )[:2]
-                )
-                r_idx = min(int(qp.get("r", "0")), len(itins) - 1)
-                st.session_state.itineraries = itins
+                _load_and_rank_itineraries(itins, dep_dt)
+                r_idx = min(int(qp.get("r", "0")), len(st.session_state.itineraries) - 1)
                 st.session_state.selected_itin_idx = r_idx
-                st.session_state.active_legs = parse_itinerary_to_legs(itins[r_idx])
+                st.session_state.active_legs = [dict(lg) for lg in st.session_state.parsed_options[r_idx]]
+                st.session_state.search_expanded = False
         except Exception:
             pass
 
-# ---------------- SEARCH PANEL WITH HYBRID SEARCH & SWAP ----------------
+# ---------------- SEARCH PANEL (AUTO-COLLAPSES ONCE ROUTES LOAD) ----------------
 def _format_place_option(x):
     name = clean_stop_name(x["SEARCHVAL"]) if x.get("SOURCE") == "OneMap" else x["SEARCHVAL"]
     postal = x.get("POSTAL", "NIL")
-    if postal and postal != "NIL":
-        return f"{name} ({postal})"
-    return name
+    return f"{name} ({postal})" if postal and postal != "NIL" else name
 
 
-with st.container(border=True):
-    s_col1, s_swap, s_col2 = st.columns([5, 1.1, 5])
-    with s_col1:
+if st.session_state.itineraries and not st.session_state.search_expanded:
+    bar_c1, bar_c2 = st.columns([4.2, 1.2])
+    orig_lbl = clean_stop_name(st.session_state.origin_text) or "Origin"
+    dest_lbl = clean_stop_name(st.session_state.dest_text) or "Destination"
+    with bar_c1:
+        st.markdown(
+            f"<div class='summary-bar'><span>{orig_lbl} → {dest_lbl}</span>"
+            f"<span class='tnum' style='opacity:0.7;'>{st.session_state.depart_time.strftime('%H:%M')}</span></div>",
+            unsafe_allow_html=True,
+        )
+    with bar_c2:
+        if st.button("Modify", use_container_width=True):
+            st.session_state.search_expanded = True
+            st.rerun()
+else:
+    with st.container(border=True):
         origin_query = st.text_input(
-            "Origin",
+            "From",
             key="origin_text",
-            placeholder="Start (place, postal, or lat,lon)",
+            placeholder="🟢 From (place, postal, or lat,lon)",
             label_visibility="collapsed",
         )
         origin_matches = search_places(origin_query, token) if origin_query else []
@@ -1034,19 +999,10 @@ with st.container(border=True):
                 label_visibility="collapsed",
             )
 
-    with s_swap:
-        if st.button("⇄", help="Swap Start & Destination", use_container_width=True):
-            st.session_state.origin_text, st.session_state.dest_text = (
-                st.session_state.dest_text,
-                st.session_state.origin_text,
-            )
-            st.rerun()
-
-    with s_col2:
         dest_query = st.text_input(
-            "Destination",
+            "To",
             key="dest_text",
-            placeholder="To (place, postal, or lat,lon)",
+            placeholder="🔴 To (place, postal, or lat,lon)",
             label_visibility="collapsed",
         )
         dest_matches = search_places(dest_query, token) if dest_query else []
@@ -1059,109 +1015,97 @@ with st.container(border=True):
                 label_visibility="collapsed",
             )
 
-    t_col1, t_col2, t_col3 = st.columns([2.2, 1.1, 2.7])
-    with t_col1:
-        dep_t = st.time_input("Depart", value=st.session_state.depart_time, step=60, label_visibility="collapsed")
-        st.session_state.depart_time = dep_t
-    with t_col2:
-        if st.button("Now", use_container_width=True):
-            now_sgt = datetime.now(SGT)
-            st.session_state.depart_time = time(now_sgt.hour, now_sgt.minute)
-            st.rerun()
-    with t_col3:
-        fetch_clicked = st.button(
-            "Find Routes",
-            type="primary",
-            disabled=not (origin_choice and dest_choice),
-            use_container_width=True,
-        )
-
-if fetch_clicked and origin_choice and dest_choice:
-    today_sgt = datetime.now(SGT).date()
-    dep_dt = datetime.combine(today_sgt, st.session_state.depart_time, tzinfo=SGT)
-    start_ll = f"{origin_choice['LATITUDE']},{origin_choice['LONGITUDE']}"
-    end_ll = f"{dest_choice['LATITUDE']},{dest_choice['LONGITUDE']}"
-    with st.spinner("Finding best routes..."):
-        try:
-            itins = fetch_onemap_routes(start_ll, end_ll, dep_dt, token)
-            itins.sort(
-                key=lambda it: compute_route_score(
-                    parse_itinerary_to_legs(it),
-                    st.session_state.walk_speed,
-                    st.session_state.use_station_buffers,
-                    st.session_state.extra_buffer,
-                    st.session_state.hassle_weight,
-                )[:2]
+        a1, a2, a3, a4 = st.columns([2.0, 1.0, 0.9, 2.3])
+        with a1:
+            dep_t = st.time_input("Depart", value=st.session_state.depart_time, step=60, label_visibility="collapsed")
+            st.session_state.depart_time = dep_t
+        with a2:
+            if st.button("Now", use_container_width=True):
+                now_sgt = datetime.now(SGT)
+                st.session_state.depart_time = time(now_sgt.hour, now_sgt.minute)
+                st.rerun()
+        with a3:
+            if st.button("⇄", help="Swap Start & Destination", use_container_width=True):
+                st.session_state.origin_text, st.session_state.dest_text = (
+                    st.session_state.dest_text,
+                    st.session_state.origin_text,
+                )
+                st.rerun()
+        with a4:
+            fetch_clicked = st.button(
+                "Find Routes",
+                type="primary",
+                disabled=not (origin_choice and dest_choice),
+                use_container_width=True,
             )
-            st.session_state.itineraries = itins
-            st.session_state.selected_itin_idx = 0
-            st.session_state.active_legs = parse_itinerary_to_legs(itins[0]) if itins else []
-            st.session_state.calibration = None
-            st.session_state.auto_expand_buses = False
 
-            st.query_params["s"] = start_ll
-            st.query_params["e"] = end_ll
-            st.query_params["fn"] = origin_choice["SEARCHVAL"]
-            st.query_params["tn"] = dest_choice["SEARCHVAL"]
-            st.query_params["t"] = st.session_state.depart_time.strftime("%H:%M")
-            st.query_params["r"] = "0"
+    if fetch_clicked and origin_choice and dest_choice:
+        today_sgt = datetime.now(SGT).date()
+        dep_dt = datetime.combine(today_sgt, st.session_state.depart_time, tzinfo=SGT)
+        start_ll = f"{origin_choice['LATITUDE']},{origin_choice['LONGITUDE']}"
+        end_ll = f"{dest_choice['LATITUDE']},{dest_choice['LONGITUDE']}"
+        with st.spinner("Finding routes & syncing live LTA buses..."):
+            try:
+                itins = fetch_onemap_routes(start_ll, end_ll, dep_dt, token)
+                if itins:
+                    _load_and_rank_itineraries(itins, dep_dt)
+                    st.session_state.selected_itin_idx = 0
+                    st.session_state.active_legs = [dict(lg) for lg in st.session_state.parsed_options[0]]
+                    st.session_state.calibration = None
+                    st.session_state.search_expanded = False
 
-            if not itins:
-                st.warning("No public transport routes returned.")
-        except Exception as e:
-            st.error(f"Routing error: {e}")
+                    st.query_params["s"] = start_ll
+                    st.query_params["e"] = end_ll
+                    st.query_params["fn"] = origin_choice["SEARCHVAL"]
+                    st.query_params["tn"] = dest_choice["SEARCHVAL"]
+                    st.query_params["t"] = st.session_state.depart_time.strftime("%H:%M")
+                    st.query_params["r"] = "0"
+                    st.rerun()
+                else:
+                    st.warning("No public transport routes returned.")
+            except Exception as e:
+                st.error(f"Routing error: {e}")
 
-# ---------------- ROUTE SWITCHER (RANKED BY BUFFERED TIME + TRANSFER HASSLE) ----------------
-if st.session_state.itineraries:
-    ranked = []
+# ---------------- 3-COLUMN ROUTE COMPARISON GRID ----------------
+if st.session_state.itineraries and st.session_state.parsed_options:
     ws = st.session_state.walk_speed
     use_buf = st.session_state.use_station_buffers
     ext_buf = st.session_state.extra_buffer
     hw = st.session_state.hassle_weight
 
-    for idx, it in enumerate(st.session_state.itineraries):
-        legs_for_pill = (
-            st.session_state.active_legs
-            if (idx == st.session_state.selected_itin_idx and st.session_state.active_legs)
-            else parse_itinerary_to_legs(it)
+    ranked = []
+    for idx, legs_opt in enumerate(st.session_state.parsed_options):
+        legs_eval = st.session_state.active_legs if idx == st.session_state.selected_itin_idx else legs_opt
+        score, final_mins, raw_transfers = compute_route_score(legs_eval, ws, use_buf, ext_buf, hw)
+        icons = "→".join(
+            f"{MODE_STYLE[lg['mode']]['icon']}{lg['route']}"
+            for lg in legs_eval
+            if lg["mode"] != "WALK"
         )
-        score, final_mins, _ = compute_route_score(legs_for_pill, ws, use_buf, ext_buf, hw)
-        transit_icons = " → ".join(
-            f"{MODE_STYLE.get(l['mode'], MODE_STYLE['WALK'])['icon']}{l.get('routeShortName') or ''}"
-            for l in it.get("legs", [])
-            if l.get("mode", "").upper() != "WALK"
-        )
-        ranked.append((score, final_mins, idx, transit_icons))
+        ranked.append((score, final_mins, raw_transfers, idx, icons))
 
     ranked.sort(key=lambda x: (x[0], x[1]))
 
-    pill_labels = [
-        f"Option {rank + 1} · {final_mins}m ({icons})"
-        for rank, (_, final_mins, _, icons) in enumerate(ranked)
-    ]
-    idx_by_rank = [idx for _, _, idx, _ in ranked]
-    default_rank = idx_by_rank.index(st.session_state.selected_itin_idx)
+    opt_cols = st.columns(len(ranked))
+    for rank, (_, final_mins, raw_transfers, orig_idx, icons) in enumerate(ranked):
+        is_sel = orig_idx == st.session_state.selected_itin_idx
+        chg_txt = "Direct" if raw_transfers == 0 else f"{raw_transfers} chg"
+        btn_label = f"#{rank + 1} · {final_mins}m · {chg_txt}\n{icons}"
+        with opt_cols[rank]:
+            if st.button(
+                btn_label,
+                key=f"opt_btn_{orig_idx}",
+                type="primary" if is_sel else "secondary",
+                use_container_width=True,
+            ):
+                if not is_sel:
+                    st.session_state.selected_itin_idx = orig_idx
+                    st.session_state.active_legs = [dict(lg) for lg in st.session_state.parsed_options[orig_idx]]
+                    st.session_state.calibration = None
+                    st.query_params["r"] = str(orig_idx)
+                    st.rerun()
 
-    selected_pill = st.segmented_control(
-        "Route Options",
-        options=pill_labels,
-        default=pill_labels[default_rank],
-        label_visibility="collapsed",
-        selection_mode="single",
-    )
-    if selected_pill is not None:
-        chosen_idx = idx_by_rank[pill_labels.index(selected_pill)]
-        if chosen_idx != st.session_state.selected_itin_idx:
-            st.session_state.selected_itin_idx = chosen_idx
-            st.session_state.active_legs = parse_itinerary_to_legs(st.session_state.itineraries[chosen_idx])
-            st.session_state.calibration = None
-            st.session_state.auto_expand_buses = False
-            st.query_params["r"] = str(chosen_idx)
-            st.rerun()
-
-    render_route_preview_card(st.session_state.itineraries[st.session_state.selected_itin_idx])
-
-# ---------------- MID-JOURNEY BUS & MRT CALIBRATION + PACE CONTROLS ----------------
+# ---------------- COMPACT POPOVER TOOLBAR (CALIBRATE / SETTINGS / FINE-TUNE) ----------------
 if st.session_state.active_legs:
     transit_stop_options = []
     for l_idx, lg in enumerate(st.session_state.active_legs):
@@ -1180,18 +1124,18 @@ if st.session_state.active_legs:
                     }
                 )
 
-    ctrl_col1, ctrl_col2 = st.columns(2)
-    with ctrl_col1:
-        if transit_stop_options:
-            with st.expander("📍 On Bus / MRT? Calibrate", expanded=bool(st.session_state.calibration)):
+    tb1, tb2, tb3 = st.columns(3)
+    with tb1:
+        cal_lbl = "📍 Synced" if st.session_state.calibration else "📍 Calibrate"
+        with st.popover(cal_lbl, use_container_width=True):
+            if transit_stop_options:
                 sel_stp = st.selectbox(
                     "Current stop or station",
                     transit_stop_options,
                     format_func=lambda x: f"{x['icon']} {x['route']} · {x['stop_name']} ({x['rem_min']}m left)",
-                    label_visibility="collapsed",
                 )
-                b_cal1, b_cal2 = st.columns([2, 1])
-                if b_cal1.button("Sync Now", type="primary", use_container_width=True):
+                bc1, bc2 = st.columns([2, 1])
+                if bc1.button("Sync Now", type="primary", use_container_width=True):
                     st.session_state.calibration = {
                         "leg_idx": sel_stp["leg_idx"],
                         "mode": sel_stp["mode"],
@@ -1201,17 +1145,15 @@ if st.session_state.active_legs:
                         "cal_dt": datetime.now(SGT),
                     }
                     fetch_lta_bus_arrivals.clear()
-                    st.session_state.auto_expand_buses = True
                     st.rerun()
-                if b_cal2.button("Reset", disabled=(st.session_state.calibration is None), use_container_width=True):
+                if bc2.button("Reset", disabled=(st.session_state.calibration is None), use_container_width=True):
                     st.session_state.calibration = None
-                    st.session_state.auto_expand_buses = False
                     st.rerun()
-        else:
-            st.caption("No transit legs to calibrate")
+            else:
+                st.caption("No transit legs to calibrate.")
 
-    with ctrl_col2:
-        with st.expander("⚙️ Pace & Station Buffers", expanded=False):
+    with tb2:
+        with st.popover("⚙️ Pace & Buffers", use_container_width=True):
             walk_speed = st.slider(
                 "Walk Speed (1.2x = faster)",
                 min_value=0.70,
@@ -1220,8 +1162,8 @@ if st.session_state.active_legs:
                 key="walk_speed",
             )
             use_station_buffers = st.checkbox(
-                "Include MRT Entry/Exit Buffers",
-                help="Adds structural entrance-to-platform walking minutes for all SG MRT stations.",
+                "MRT Entry/Exit Buffers",
+                help="Adds structural entrance-to-platform minutes for all SG MRT stations.",
                 key="use_station_buffers",
             )
             extra_buffer = st.number_input("Extra Safety Buffer (m)", 0, 30, step=1, key="extra_buffer")
@@ -1231,8 +1173,22 @@ if st.session_state.active_legs:
                 max_value=2.0,
                 step=0.25,
                 key="hassle_weight",
-                help="Penalizes extra transfers quadratically (bus transfers weighted 1.25x).",
+                help="Sorting weight only (never added to displayed duration).",
             )
+
+    with tb3:
+        with st.popover("✏️ Fine-Tune", use_container_width=True):
+            for idx, leg in enumerate(st.session_state.active_legs):
+                st.markdown(f"**{idx + 1}. {leg['title']}**")
+                ec1, ec2, ec3 = st.columns(3)
+                leg["duration"] = ec1.number_input("Travel", 1, 180, int(leg["duration"]), key=f"ed_d_{idx}")
+                if leg["mode"] in ["BUS", "SUBWAY", "TRAM"]:
+                    leg["wait"] = ec2.number_input("Wait", 0, 60, int(leg["wait"]), key=f"ed_w_{idx}")
+                    leg["headway"] = ec3.number_input("Headway", 0, 60, int(leg["headway"]), key=f"ed_h_{idx}")
+                if leg["mode"] in ["SUBWAY", "TRAM"]:
+                    sc1, sc2 = st.columns(2)
+                    leg["entry_buf"] = sc1.number_input("Entry", 0, 15, int(leg.get("entry_buf", 0)), key=f"ed_en_{idx}")
+                    leg["exit_buf"] = sc2.number_input("Exit", 0, 15, int(leg.get("exit_buf", 0)), key=f"ed_ex_{idx}")
 
     # ---------------- TIMELINE COMPUTATION ----------------
     cal = st.session_state.calibration
@@ -1243,7 +1199,7 @@ if st.session_state.active_legs:
         cal_icon = MODE_STYLE.get(cal["mode"], MODE_STYLE["SUBWAY"])["icon"]
         st.info(
             f"📍 Synced on **{cal_icon} {cal['route']}** at **{cal['stop_name']}** "
-            f"({cal['cal_dt'].strftime('%H:%M')}) — all following Bus & MRT timings updated."
+            f"({cal['cal_dt'].strftime('%H:%M')}) — downstream timings updated."
         )
     else:
         cursor = datetime.combine(today_sgt, st.session_state.depart_time, tzinfo=SGT)
@@ -1254,6 +1210,7 @@ if st.session_state.active_legs:
     total_wait = 0
     worst_extra = 0
     timeline_blocks = []
+    prop_segments = []
 
     active_list = st.session_state.active_legs
     for leg_idx in range(start_leg_idx, len(active_list)):
@@ -1321,6 +1278,7 @@ if st.session_state.active_legs:
 
         if wait_m > 0:
             w_end = cursor + timedelta(minutes=wait_m)
+            live_tag = " (Live)" if leg.get("live_injected") else ""
             timeline_blocks.append(
                 {
                     "type": "connector",
@@ -1329,7 +1287,7 @@ if st.session_state.active_legs:
                     "duration": wait_m,
                     "icon": "⏱️",
                     "color": "#95A5A6",
-                    "title": f"Wait for {leg['route'] or style['name']}",
+                    "title": f"Wait for {leg['route'] or style['name']}{live_tag}",
                 }
             )
             cursor = w_end
@@ -1337,6 +1295,7 @@ if st.session_state.active_legs:
 
         m_end = cursor + timedelta(minutes=move_m)
         badge_label = f"{style['icon']} {leg['route']}" if leg["route"] else f"{style['icon']} {style['name']}"
+        prop_segments.append(f"<div style='flex:{move_m}; background:{badge_color};'></div>")
         timeline_blocks.append(
             {
                 "type": "leg",
@@ -1402,11 +1361,8 @@ if st.session_state.active_legs:
     arrive_best = leave_dt + timedelta(minutes=total_move + extra_buffer)
     arrive_worst = arrive_real + timedelta(minutes=worst_extra)
 
-    # ---------------- HERO ARRIVAL DASHBOARD ----------------
+    # ---------------- HERO ARRIVAL DASHBOARD (WITH INTEGRATED PROPORTIONAL BAR) ----------------
     start_lbl = "Synced Now" if cal else "Leave"
-    move_pct = max(5, round((total_move / max(1, total_mins)) * 100))
-    wait_pct = max(0, 100 - move_pct)
-
     st.markdown(
         f"""
 <div class="hero-grid">
@@ -1427,13 +1383,10 @@ if st.session_state.active_legs:
   </div>
 </div>
 <div class="split-bar-wrap">
+  <div class="prop-bar">{''.join(prop_segments)}</div>
   <div class="split-labels">
     <span>⚡ <strong>Best Case:</strong> <span class="tnum">{arrive_best.strftime('%H:%M')}</span> ({total_move + extra_buffer}m)</span>
     <span><strong>Move:</strong> {total_move}m · <strong>Wait:</strong> {total_wait}m</span>
-  </div>
-  <div class="split-track">
-    <div style="flex:{move_pct}; background:#3498DB;"></div>
-    <div style="flex:{max(1, wait_pct)}; background:rgba(128,128,128,0.28);"></div>
   </div>
 </div>
 """,
@@ -1466,6 +1419,29 @@ if st.session_state.active_legs:
             )
         else:
             sub_txt = f" · {blk['sub']}" if blk["sub"] else ""
+            is_live_bus = blk["mode"] == "BUS" and blk["stop_code"] and not blk.get("is_cal_leg")
+            live_strip_html = ""
+            bus_window = []
+            bus_all_before = False
+            bus_err = None
+
+            if is_live_bus:
+                arrivals, bus_err = fetch_lta_bus_arrivals(blk["stop_code"], blk["route"])
+                if arrivals and not bus_err:
+                    bus_window, bus_all_before = select_chronological_bus_window(arrivals, blk["reach_stop_dt"])
+                    likely_item = next((w for w in bus_window if w["is_likely"]), None)
+                    if likely_item:
+                        b = likely_item["bus"]
+                        d_min = max(0, round((b["eta_dt"] - blk["reach_stop_dt"]).total_seconds() / 60))
+                        load_t = LOAD_LABELS.get(b["load"], b["type"])
+                        est_tag = " (Est)" if b.get("est") else ""
+                        live_strip_html = (
+                            f"<div class='live-bus-strip'>"
+                            f"<span>📡 Next Bus{est_tag}: <strong class='tnum'>{b['eta_dt'].strftime('%H:%M')}</strong> ({d_min}m wait)</span>"
+                            f"<span>{load_t}</span>"
+                            f"</div>"
+                        )
+
             st.markdown(
                 f"""
 <div class="tl-item">
@@ -1484,6 +1460,7 @@ if st.session_state.active_legs:
       </div>
       <div class="leg-name">{blk['title']}</div>
       <div class="leg-meta">{blk['end'].strftime('%H:%M')} arrive{sub_txt}</div>
+      {live_strip_html}
     </div>
   </div>
 </div>
@@ -1491,40 +1468,34 @@ if st.session_state.active_legs:
                 unsafe_allow_html=True,
             )
 
-        # Clickable Live Bus Timings under every UPCOMING Bus leg (hidden for the bus you're already riding)
-        if blk["type"] == "leg" and blk["mode"] == "BUS" and blk["stop_code"] and not blk.get("is_cal_leg"):
-            reach_str = blk["reach_stop_dt"].strftime("%H:%M")
-            with st.expander(
-                f"📡 Live Bus {blk['route']} @ {blk['stop_code']} (Reach at {reach_str})",
-                expanded=st.session_state.auto_expand_buses,
-            ):
-                arrivals, err = fetch_lta_bus_arrivals(blk["stop_code"], blk["route"])
-                if err:
-                    st.warning(err)
-                elif not arrivals:
-                    st.info("No active live buses reported right now.")
-                else:
-                    window, all_before = select_chronological_bus_window(arrivals, blk["reach_stop_dt"])
-                    if all_before:
-                        st.caption(f"ℹ️ Live LTA buses arrive before **{reach_str}** — projecting upcoming buses from live headway.")
+            if is_live_bus:
+                reach_str = blk["reach_stop_dt"].strftime("%H:%M")
+                with st.expander(f"Change Bus {blk['route']} / Refresh (Reach @ {reach_str})", expanded=False):
+                    if bus_err:
+                        st.warning(bus_err)
+                    elif not bus_window:
+                        st.info("No active live buses reported right now.")
+                    else:
+                        if bus_all_before:
+                            st.caption(f"ℹ️ Live LTA buses arrive before **{reach_str}** — projecting upcoming buses from live headway.")
 
-                    cols = st.columns(len(window))
-                    for w_i, item in enumerate(window):
-                        b = item["bus"]
-                        diff_min = round((b["eta_dt"] - blk["reach_stop_dt"]).total_seconds() / 60)
-                        if diff_min < 0:
-                            rel_txt = f"{abs(diff_min)}m early"
-                        elif diff_min == 0:
-                            rel_txt = "On arrival"
-                        else:
-                            rel_txt = f"{diff_min}m wait"
+                        cols = st.columns(len(bus_window))
+                        for w_i, item in enumerate(bus_window):
+                            b = item["bus"]
+                            diff_min = round((b["eta_dt"] - blk["reach_stop_dt"]).total_seconds() / 60)
+                            if diff_min < 0:
+                                rel_txt = f"{abs(diff_min)}m early"
+                            elif diff_min == 0:
+                                rel_txt = "On arrival"
+                            else:
+                                rel_txt = f"{diff_min}m wait"
 
-                        load_txt = LOAD_LABELS.get(b["load"], "")
-                        card_cls = "bus-card bus-card-likely" if item["is_likely"] else "bus-card"
+                            load_txt = LOAD_LABELS.get(b["load"], "")
+                            card_cls = "bus-card bus-card-likely" if item["is_likely"] else "bus-card"
 
-                        with cols[w_i]:
-                            st.markdown(
-                                f"""
+                            with cols[w_i]:
+                                st.markdown(
+                                    f"""
 <div class="{card_cls}">
   <div class="bus-role">{item['role']}</div>
   <div class="bus-eta">{b['eta_dt'].strftime('%H:%M')}</div>
@@ -1532,30 +1503,17 @@ if st.session_state.active_legs:
   <div class="bus-info">{load_txt} · {b['type']}</div>
 </div>
 """,
-                                unsafe_allow_html=True,
-                            )
-                            if st.button(
-                                "Select",
-                                key=f"pick_bus_{blk['leg_idx']}_{w_i}",
-                                use_container_width=True,
-                            ):
-                                st.session_state.active_legs[blk["leg_idx"]]["wait"] = max(0, diff_min)
-                                st.rerun()
+                                    unsafe_allow_html=True,
+                                )
+                                if st.button(
+                                    "Select",
+                                    key=f"pick_bus_{blk['leg_idx']}_{w_i}",
+                                    use_container_width=True,
+                                ):
+                                    st.session_state.active_legs[blk["leg_idx"]]["wait"] = max(0, diff_min)
+                                    st.session_state.active_legs[blk["leg_idx"]]["live_injected"] = True
+                                    st.rerun()
 
-                    if st.button("🔄 Refresh Bus ETAs", key=f"ref_bus_{blk['leg_idx']}"):
-                        fetch_lta_bus_arrivals.clear()
-                        st.rerun()
-
-    # Optional Fine-Tuning
-    with st.expander("✏️ Fine-Tune Individual Legs", expanded=False):
-        for idx, leg in enumerate(st.session_state.active_legs):
-            st.markdown(f"**{idx + 1}. {leg['title']}**")
-            ec1, ec2, ec3 = st.columns(3)
-            leg["duration"] = ec1.number_input("Travel (m)", 1, 180, int(leg["duration"]), key=f"ed_d_{idx}")
-            if leg["mode"] in ["BUS", "SUBWAY", "TRAM"]:
-                leg["wait"] = ec2.number_input("Wait (m)", 0, 60, int(leg["wait"]), key=f"ed_w_{idx}")
-                leg["headway"] = ec3.number_input("Headway (m)", 0, 60, int(leg["headway"]), key=f"ed_h_{idx}")
-            if leg["mode"] in ["SUBWAY", "TRAM"]:
-                sc1, sc2 = st.columns(2)
-                leg["entry_buf"] = sc1.number_input("Entry Buf (m)", 0, 15, int(leg.get("entry_buf", 0)), key=f"ed_en_{idx}")
-                leg["exit_buf"] = sc2.number_input("Exit Buf (m)", 0, 15, int(leg.get("exit_buf", 0)), key=f"ed_ex_{idx}")
+                        if st.button("🔄 Refresh Bus ETAs", key=f"ref_bus_{blk['leg_idx']}"):
+                            fetch_lta_bus_arrivals.clear()
+                            st.rerun()
