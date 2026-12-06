@@ -787,6 +787,8 @@ if "extra_buffer" not in st.session_state:
     st.session_state.extra_buffer = 0
 if "hassle_weight" not in st.session_state:
     st.session_state.hassle_weight = 1.0
+if "route_ver" not in st.session_state:
+    st.session_state.route_ver = 0
 
 # ---------------- HEADER ----------------
 now_clock = datetime.now(SGT).strftime("%H:%M")
@@ -960,6 +962,7 @@ else:
                     _load_and_rank_itineraries(itins, ref_dt, arrive_by=is_arr)
                     st.session_state.selected_itin_idx = 0
                     st.session_state.active_legs = [dict(lg) for lg in st.session_state.parsed_options[0]]
+                    st.session_state.route_ver += 1
                     st.session_state.calibration = None
                     st.session_state.active_origin_name = origin_choice["SEARCHVAL"]
                     st.session_state.active_dest_name = dest_choice["SEARCHVAL"]
@@ -1013,6 +1016,7 @@ if st.session_state.itineraries and st.session_state.parsed_options:
                 if not is_sel:
                     st.session_state.selected_itin_idx = orig_idx
                     st.session_state.active_legs = [dict(lg) for lg in st.session_state.parsed_options[orig_idx]]
+                    st.session_state.route_ver += 1
                     st.session_state.calibration = None
                     st.query_params["r"] = str(orig_idx)
                     st.rerun()
@@ -1089,18 +1093,19 @@ if st.session_state.active_legs:
             )
 
     with tb3:
+        rv = st.session_state.route_ver
         with st.popover("✏️ Fine-Tune", use_container_width=True):
             for idx, leg in enumerate(st.session_state.active_legs):
                 st.markdown(f"**{idx + 1}. {leg['title']}**")
                 ec1, ec2, ec3 = st.columns(3)
-                leg["duration"] = ec1.number_input("Travel", 1, 180, int(leg["duration"]), key=f"ed_d_{idx}")
+                leg["duration"] = ec1.number_input("Travel", 1, 180, int(leg["duration"]), key=f"ed_d_{rv}_{idx}")
                 if leg["mode"] in ["BUS", "SUBWAY", "TRAM"]:
-                    leg["wait"] = ec2.number_input("Wait", 0, 60, int(leg["wait"]), key=f"ed_w_{idx}")
-                    leg["headway"] = ec3.number_input("Headway", 0, 60, int(leg["headway"]), key=f"ed_h_{idx}")
+                    leg["wait"] = ec2.number_input("Wait", 0, 60, int(leg["wait"]), key=f"ed_w_{rv}_{idx}")
+                    leg["headway"] = ec3.number_input("Headway", 0, 60, int(leg["headway"]), key=f"ed_h_{rv}_{idx}")
                 if leg["mode"] in ["SUBWAY", "TRAM"]:
                     sc1, sc2 = st.columns(2)
-                    leg["entry_buf"] = sc1.number_input("Entry", 0, 15, int(leg.get("entry_buf", 0)), key=f"ed_en_{idx}")
-                    leg["exit_buf"] = sc2.number_input("Exit", 0, 15, int(leg.get("exit_buf", 0)), key=f"ed_ex_{idx}")
+                    leg["entry_buf"] = sc1.number_input("Entry", 0, 15, int(leg.get("entry_buf", 0)), key=f"ed_en_{rv}_{idx}")
+                    leg["exit_buf"] = sc2.number_input("Exit", 0, 15, int(leg.get("exit_buf", 0)), key=f"ed_ex_{rv}_{idx}")
 
     # ---------------- TIMELINE COMPUTATION ----------------
     cal = st.session_state.calibration
