@@ -454,7 +454,7 @@ def search_places(query, token):
 
 @st.cache_data(ttl=120, show_spinner=False)
 def fetch_onemap_routes(start_latlon, end_latlon, ref_dt_iso, token, max_walk=2500, arrive_by=False):
-    ref_dt = datetime.fromisoformat(ref_dt_iso)
+    ref_dt = datetime.fromisoformat(ref_dt_iso) if isinstance(ref_dt_iso, str) else ref_dt_iso
     session = get_http_session()
 
     def _query(pt_mode, count):
@@ -928,9 +928,9 @@ if not st.session_state.itineraries and not st.session_state.get("restored_from_
             today_sgt = datetime.now(SGT).date()
             ref_dt = datetime.combine(today_sgt, st.session_state.depart_time, tzinfo=SGT)
             is_arr = st.session_state.time_mode == "Arrive By"
-            itins = fetch_onemap_routes(qp["s"], qp["e"], ref_dt, token, arrive_by=is_arr)
+            itins = fetch_onemap_routes(start_ll, end_ll, ref_dt.isoformat(), token, arrive_by=is_arr)
             if itins:
-                _load_and_rank_itineraries(itins, ref_dt, arrive_by=is_arr)
+                _load_and_rank_itineraries(itins, ref_dt.isoformat(), arrive_by=is_arr)
                 r_idx = min(int(qp.get("r", "0")), len(st.session_state.itineraries) - 1)
                 st.session_state.selected_itin_idx = r_idx
                 st.session_state.active_legs = [dict(lg) for lg in st.session_state.parsed_options[r_idx]]
@@ -1040,9 +1040,9 @@ else:
         end_ll = f"{dest_choice['LATITUDE']},{dest_choice['LONGITUDE']}"
         with st.spinner("Finding routes & syncing live LTA buses..."):
             try:
-                itins = fetch_onemap_routes(start_ll, end_ll, ref_dt, token, arrive_by=is_arr)
+                itins = fetch_onemap_routes(start_ll, end_ll, ref_dt.isoformat(), token, arrive_by=is_arr)
                 if not itins and is_arr:
-                    itins = fetch_onemap_routes(start_ll, end_ll, ref_dt, token, arrive_by=False)
+                    itins = fetch_onemap_routes(start_ll, end_ll, ref_dt.isoformat(), token, arrive_by=False)
                 if itins:
                     _load_and_rank_itineraries(itins, ref_dt, arrive_by=is_arr)
                     st.session_state.selected_itin_idx = 0
