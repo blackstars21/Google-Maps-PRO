@@ -1,3 +1,12 @@
+from concurrent.futures import ThreadPoolExecutor
+
+@st.cache_resource
+def get_http_session():
+    s = requests.Session()
+    adapter = requests.adapters.HTTPAdapter(pool_connections=10, pool_maxsize=10)
+    s.mount("https://", adapter)
+    return s
+
 import json
 import os
 import re
@@ -304,33 +313,23 @@ def get_walk_or_bike_minutes(leg, walk_speed, bike_speed_kmh, bike_lock_min):
 
 
 # ---------------- ONEMAP & LTA API HELPERS ----------------
+@st.cache_data(ttl=72000, show_spinner=False)
 def get_onemap_token():
     email = st.secrets.get("ONEMAP_EMAIL", "")
     password = st.secrets.get("ONEMAP_PASSWORD", "")
     if not email or not password:
         return None, "Missing ONEMAP_EMAIL or ONEMAP_PASSWORD in Streamlit Secrets."
-
-    cached = st.session_state.get("onemap_token_data")
-    if cached and cached["expiry"] > pytime.time() + 300:
-        return cached["token"], None
-
     try:
-        resp = requests.post(
+        resp = get_http_session().post(
             "https://www.onemap.gov.sg/api/auth/post/getToken",
             json={"email": email, "password": password},
-            timeout=12,
+            timeout=10,
         )
         resp.raise_for_status()
-        data = resp.json()
-        token = data.get("access_token")
-        expiry = int(data.get("expiry_timestamp", pytime.time() + 86400))
-        if not token:
-            return None, f"OneMap auth failed: {data}"
-        st.session_state["onemap_token_data"] = {"token": token, "expiry": expiry}
-        return token, None
+        token = resp.json().get("access_token")
+        return (token, None) if token else (None, "OneMap auth failed.")
     except Exception as e:
         return None, f"OneMap authentication error: {e}"
-
 
 @st.cache_data(ttl=300, show_spinner=False)
 def search_places(query, token):
@@ -365,7 +364,7 @@ def search_places(query, token):
             results.append(item)
 
     try:
-        resp = requests.get(
+        resp = get_http_session().get(
             "https://www.onemap.gov.sg/api/common/elastic/search",
             headers={"Authorization": token},
             params={"searchVal": q, "returnGeom": "Y", "getAddrDetails": "Y", "pageNum": 1},
@@ -387,7 +386,7 @@ def search_places(query, token):
 
     if len(results) < 4:
         try:
-            resp = requests.get(
+            resp = get_http_session().get(
                 "https://photon.komoot.io/api/",
                 params={
                     "q": q,
@@ -428,7 +427,7 @@ def search_places(query, token):
 
     if not results:
         try:
-            resp = requests.get(
+            resp = get_http_session().get(
                 "https://nominatim.openstreetmap.org/search",
                 params={"q": q, "format": "json", "countrycodes": "sg", "limit": 5},
                 headers={"User-Agent": "SGTransitEstimator/1.0"},
@@ -452,11 +451,12 @@ def search_places(query, token):
     return results[:8]
 
 
-def fetch_onemap_routes(start_latlon, end_latlon, ref_dt, token, max_walk=2500, arrive_by=False):
-    combined = []
-    seen_sigs = set()
+@st.cache_data(ttl=120, show_spinner=False)
+def fetch_onemap_routes(start_latlon, end_latlon, ref_dt_iso, token, max_walk=2500, arrive_by=False):
+    ref_dt = datetime.fromisoformat(ref_dt_iso)
+    session = get_http_session()
 
-    for pt_mode, count in [("TRANSIT", "3"), ("RAIL", "3")]:
+    def _query(pt_mode, count):
         params = {
             "start": start_latlon,
             "end": end_latlon,
@@ -470,15 +470,22 @@ def fetch_onemap_routes(start_latlon, end_latlon, ref_dt, token, max_walk=2500, 
         if arrive_by:
             params["arriveBy"] = "true"
         try:
-            resp = requests.get(
+            r = session.get(
                 "https://www.onemap.gov.sg/api/public/routingsvc/route",
                 headers={"Authorization": token},
                 params=params,
-                timeout=15,
+                timeout=12,
             )
-            if resp.status_code != 200:
-                continue
-            for itin in resp.json().get("plan", {}).get("itineraries", []):
+            return r.json().get("plan", {}).get("itineraries", []) if r.status_code == 200 else []
+        except Exception:
+            return []
+
+    combined, seen_sigs = [], set()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_transit = pool.submit(_query, "TRANSIT", "3")
+        f_rail = pool.submit(_query, "RAIL", "3")
+        for itins in (f_transit.result(), f_rail.result()):
+            for itin in itins:
                 sig = tuple(
                     (lg.get("mode"), lg.get("routeShortName") or lg.get("route") or "")
                     for lg in itin.get("legs", [])
@@ -487,75 +494,47 @@ def fetch_onemap_routes(start_latlon, end_latlon, ref_dt, token, max_walk=2500, 
                 if sig not in seen_sigs:
                     seen_sigs.add(sig)
                     combined.append(itin)
-        except Exception:
-            continue
-
     return combined
-
-
-@st.cache_data(ttl=20, show_spinner=False)
-def fetch_lta_bus_arrivals(stop_code, service_no):
+    
+@st.cache_data(ttl=30, show_spinner=False)
+def fetch_lta_stop_data(stop_code):
+    """Single LTA call per stop returning all services with full load & type details."""
     lta_key = st.secrets.get("LTA_ACCOUNT_KEY", "")
     if not lta_key or not stop_code:
         return None, "Missing LTA_ACCOUNT_KEY in Streamlit Secrets."
     try:
-        resp = requests.get(
-            "https://datamall2.mytransport.sg/ltaodataservice/v3/BusArrival",
-            headers={"AccountKey": lta_key, "accept": "application/json"},
-            params={"BusStopCode": str(stop_code).strip(), "ServiceNo": str(service_no).strip()},
-            timeout=8,
-        )
-        resp.raise_for_status()
-        services = resp.json().get("Services", [])
-        if not services:
-            return [], None
-
-        arrivals = []
-        for slot in ["NextBus", "NextBus2", "NextBus3"]:
-            bus = services[0].get(slot, {})
-            eta_str = bus.get("EstimatedArrival", "")
-            if eta_str:
-                eta_dt = datetime.fromisoformat(eta_str).astimezone(SGT)
-                arrivals.append(
-                    {
-                        "eta_dt": eta_dt,
-                        "load": bus.get("Load", ""),
-                        "type": bus.get("Type", ""),
-                    }
-                )
-        arrivals.sort(key=lambda x: x["eta_dt"])
-        return arrivals, None
-    except Exception as e:
-        return None, f"LTA API error: {e}"
-
-@st.cache_data(ttl=20, show_spinner=False)
-def fetch_lta_all_buses_at_stop(stop_code):
-    """Fetches next arrival for EVERY bus service at a stop in one LTA API call."""
-    lta_key = st.secrets.get("LTA_ACCOUNT_KEY", "")
-    if not lta_key or not stop_code:
-        return []
-    try:
-        resp = requests.get(
+        resp = get_http_session().get(
             "https://datamall2.mytransport.sg/ltaodataservice/v3/BusArrival",
             headers={"AccountKey": lta_key, "accept": "application/json"},
             params={"BusStopCode": str(stop_code).strip()},
-            timeout=8,
+            timeout=6,
         )
         resp.raise_for_status()
-        out = []
+        stop_map = {}
         for svc in resp.json().get("Services", []):
-            svc_no = svc.get("ServiceNo", "")
+            svc_no = str(svc.get("ServiceNo", "")).strip()
             arrivals = []
             for slot in ["NextBus", "NextBus2", "NextBus3"]:
-                eta_str = svc.get(slot, {}).get("EstimatedArrival", "")
+                bus = svc.get(slot, {})
+                eta_str = bus.get("EstimatedArrival", "")
                 if eta_str:
-                    arrivals.append(datetime.fromisoformat(eta_str).astimezone(SGT))
+                    arrivals.append({
+                        "eta_dt": datetime.fromisoformat(eta_str).astimezone(SGT),
+                        "load": bus.get("Load", ""),
+                        "type": bus.get("Type", ""),
+                    })
             if svc_no and arrivals:
-                arrivals.sort()
-                out.append({"service": svc_no, "arrivals": arrivals})
-        return out
-    except Exception:
-        return []
+                arrivals.sort(key=lambda x: x["eta_dt"])
+                stop_map[svc_no] = arrivals
+        return stop_map, None
+    except Exception as e:
+        return None, f"LTA API error: {e}"
+
+def fetch_lta_bus_arrivals(stop_code, service_no):
+    stop_map, err = fetch_lta_stop_data(stop_code)
+    if err or stop_map is None:
+        return None, err
+    return stop_map.get(str(service_no).strip(), []), None
 
 def select_chronological_bus_window(arrivals, reach_stop_dt):
     if not arrivals:
@@ -911,12 +890,16 @@ if auth_err:
 
 
 def _load_and_rank_itineraries(itins, ref_dt, arrive_by=False):
-    ws = st.session_state.walk_speed
-    bs = st.session_state.bike_speed
-    bl = st.session_state.bike_lock_min
-    use_buf = st.session_state.use_station_buffers
-    ext_buf = st.session_state.extra_buffer
-    hw = st.session_state.hassle_weight
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [
+            pool.submit(
+                inject_live_bus_wait,
+                parse_itinerary_to_legs(it),
+                ref_dt, ws, use_buf, ext_buf, arrive_by, bs, bl,
+            )
+            for it in itins
+        ]
+        parsed = [f.result() for f in futures]
 
     parsed = [
         inject_live_bus_wait(parse_itinerary_to_legs(it), ref_dt, ws, use_buf, ext_buf, arrive_by=arrive_by, bike_speed=bs, bike_lock=bl)
@@ -1169,7 +1152,7 @@ if st.session_state.active_legs:
                         "rem_min": sel_stp["rem_min"],
                         "cal_dt": datetime.now(SGT),
                     }
-                    fetch_lta_bus_arrivals.clear()
+                    fetch_lta_stop_data.clear()
                     st.rerun()
                 if bc2.button("Reset", disabled=(st.session_state.calibration is None), use_container_width=True):
                     st.session_state.calibration = None
@@ -1637,23 +1620,23 @@ if st.session_state.active_legs:
                                     st.rerun()
 
                         if st.button("🔄 Refresh Bus ETAs", key=f"ref_bus_{blk['leg_idx']}"):
-                            fetch_lta_bus_arrivals.clear()
-                            fetch_lta_all_buses_at_stop.clear()
+                            fetch_lta_stop_data.clear()
                             st.rerun()
 
-                        # Other buses at the same stop (useful for shared corridors)
-                        all_svcs = fetch_lta_all_buses_at_stop(blk["stop_code"])
+                        # Other buses at the same stop (reuses cached stop_map — zero extra API calls)
+                        stop_map, _ = fetch_lta_stop_data(blk["stop_code"])
                         other_buses = []
-                        for s in all_svcs:
-                            if s["service"] == str(blk["route"]):
-                                continue
-                            next_eta = next(
-                                (t for t in s["arrivals"] if t >= blk["reach_stop_dt"] - timedelta(minutes=1)),
-                                None,
-                            )
-                            if next_eta:
-                                wait_m = max(0, round((next_eta - blk["reach_stop_dt"]).total_seconds() / 60))
-                                other_buses.append((wait_m, next_eta, s["service"]))
+                        if stop_map:
+                            for svc_no, svc_arrivals in stop_map.items():
+                                if svc_no == str(blk["route"]):
+                                    continue
+                                next_eta = next(
+                                    (b["eta_dt"] for b in svc_arrivals if b["eta_dt"] >= blk["reach_stop_dt"] - timedelta(minutes=1)),
+                                    None,
+                                )
+                                if next_eta:
+                                    wait_m = max(0, round((next_eta - blk["reach_stop_dt"]).total_seconds() / 60))
+                                    other_buses.append((wait_m, next_eta, svc_no))
 
                         other_buses.sort(key=lambda x: (x[0], x[2]))
                         if other_buses:
