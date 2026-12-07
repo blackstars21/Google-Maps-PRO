@@ -807,7 +807,7 @@ def save_trip_snapshot():
     except Exception:
         pass
 
-def load_trip_snapshot(max_age_hours=3):
+def load_trip_snapshot(max_age_hours=6):
     if not os.path.exists(STATE_FILE):
         return False
     try:
@@ -930,7 +930,7 @@ def _load_and_rank_itineraries(itins, ref_dt, arrive_by=False):
 
 if not st.session_state.itineraries and not st.session_state.get("snapshot_checked"):
     st.session_state.snapshot_checked = True
-    load_trip_snapshot(max_age_hours=3)
+    load_trip_snapshot(max_age_hours=6)
 
 # ---------------- AUTO-RESTORE FROM URL QUERY PARAMS ----------------
 if not st.session_state.itineraries and not st.session_state.get("restored_from_url"):
