@@ -1,3 +1,5 @@
+import json
+import os
 import re
 import time as pytime
 from datetime import datetime, timedelta, time
@@ -773,6 +775,74 @@ def compute_route_score(legs, walk_speed, use_station_buffers, extra_buffer, has
     penalty = hassle_weight * (1.5 * c_eff * c_eff + 1.5 * c_eff)
     return total_mins + penalty, total_mins, raw_transfers
 
+STATE_FILE = "/tmp/sg_transit_state.json"
+
+
+def save_trip_snapshot():
+    if not st.session_state.get("itineraries"):
+        return
+    cal = st.session_state.get("calibration")
+    cal_ser = {**cal, "cal_dt": cal["cal_dt"].isoformat()} if cal else None
+    payload = {
+        "saved_at": datetime.now(SGT).isoformat(),
+        "time_mode": st.session_state.time_mode,
+        "depart_time": st.session_state.depart_time.strftime("%H:%M"),
+        "active_origin_name": st.session_state.active_origin_name,
+        "active_dest_name": st.session_state.active_dest_name,
+        "itineraries": st.session_state.itineraries,
+        "parsed_options": st.session_state.parsed_options,
+        "selected_itin_idx": st.session_state.selected_itin_idx,
+        "active_legs": st.session_state.active_legs,
+        "calibration": cal_ser,
+        "walk_speed": st.session_state.walk_speed,
+        "bike_speed": st.session_state.bike_speed,
+        "bike_lock_min": st.session_state.bike_lock_min,
+        "use_station_buffers": st.session_state.use_station_buffers,
+        "extra_buffer": st.session_state.extra_buffer,
+        "hassle_weight": st.session_state.hassle_weight,
+    }
+    try:
+        with open(STATE_FILE, "w", encoding="utf-8") as f:
+            json.dump(payload, f)
+    except Exception:
+        pass
+
+def load_trip_snapshot(max_age_hours=6):
+    if not os.path.exists(STATE_FILE):
+        return False
+    try:
+        with open(STATE_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        saved_at = datetime.fromisoformat(data["saved_at"])
+        if (datetime.now(SGT) - saved_at) > timedelta(hours=max_age_hours):
+            return False
+
+        st.session_state.time_mode = data.get("time_mode", "Leave At")
+        hh, mm = map(int, data["depart_time"].split(":"))
+        st.session_state.depart_time = time(hh, mm)
+        st.session_state.active_origin_name = data.get("active_origin_name", "")
+        st.session_state.active_dest_name = data.get("active_dest_name", "")
+        st.session_state.origin_text = st.session_state.active_origin_name
+        st.session_state.dest_text = st.session_state.active_dest_name
+        st.session_state.itineraries = data.get("itineraries", [])
+        st.session_state.parsed_options = data.get("parsed_options", [])
+        st.session_state.selected_itin_idx = data.get("selected_itin_idx", 0)
+        st.session_state.active_legs = data.get("active_legs", [])
+
+        cal = data.get("calibration")
+        if cal and cal.get("cal_dt"):
+            cal["cal_dt"] = datetime.fromisoformat(cal["cal_dt"])
+            st.session_state.calibration = cal
+
+        for k in ["walk_speed", "bike_speed", "bike_lock_min", "use_station_buffers", "extra_buffer", "hassle_weight"]:
+            if k in data:
+                st.session_state[k] = data[k]
+
+        st.session_state.route_ver += 1
+        st.session_state.search_expanded = False
+        return True
+    except Exception:
+        return False
 
 # ---------------- SESSION STATE ----------------
 qp = st.query_params
@@ -858,6 +928,9 @@ def _load_and_rank_itineraries(itins, ref_dt, arrive_by=False):
     st.session_state.itineraries = [p[0] for p in paired]
     st.session_state.parsed_options = [p[1] for p in paired]
 
+if not st.session_state.itineraries and not st.session_state.get("snapshot_checked"):
+    st.session_state.snapshot_checked = True
+    load_trip_snapshot(max_age_hours=6)
 
 # ---------------- AUTO-RESTORE FROM URL QUERY PARAMS ----------------
 if not st.session_state.itineraries and not st.session_state.get("restored_from_url"):
@@ -1598,3 +1671,4 @@ if st.session_state.active_legs:
                                         st.session_state.active_legs[blk["leg_idx"]]["wait"] = o_wait
                                         st.session_state.active_legs[blk["leg_idx"]]["live_injected"] = True
                                         st.rerun()
+save_trip_snapshot()
