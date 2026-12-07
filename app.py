@@ -695,6 +695,16 @@ def parse_itinerary_to_legs(itin, dest_label=""):
         if to_name == "Destination" and clean_dest:
             to_name = clean_dest
 
+        # Skip redundant stub walk (<=120m) to/from the exact same MRT/LRT station
+        if mode == "WALK" and dist_m <= 120:
+            if i == len(raw_legs) - 1 and legs and legs[-1]["mode"] in ["SUBWAY", "TRAM"]:
+                if legs[-1]["to_name"].lower().strip() == to_name.lower().strip():
+                    continue
+            if i == 0 and len(raw_legs) > 1 and raw_legs[1].get("mode", "").upper() in ["SUBWAY", "TRAM"]:
+                next_from = clean_stop_name(raw_legs[1].get("from", {}).get("name", ""))
+                if next_from.lower().strip() == from_name.lower().strip():
+                    continue
+
         stop_code = from_obj.get("stopCode", "")
         to_stop_code = to_obj.get("stopCode", "")
         route_short = lg.get("routeShortName") or lg.get("route") or ""
@@ -732,7 +742,7 @@ def parse_itinerary_to_legs(itin, dest_label=""):
             exit_buf = lookup_station_buffer(to_name, mode)
 
         wait_min = 0
-        if i > 0 and mode in ["BUS", "SUBWAY", "TRAM"]:
+        if legs and mode in ["BUS", "SUBWAY", "TRAM"]:
             prev_end_ms = raw_legs[i - 1].get("endTime", 0)
             curr_start_ms = lg.get("startTime", 0)
             if curr_start_ms > prev_end_ms > 0:
