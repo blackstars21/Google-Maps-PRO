@@ -889,8 +889,17 @@ if auth_err:
     st.error(auth_err)
     st.stop()
 
-
 def _load_and_rank_itineraries(itins, ref_dt, arrive_by=False):
+    if isinstance(ref_dt, str):
+        ref_dt = datetime.fromisoformat(ref_dt)
+
+    ws = st.session_state.walk_speed
+    bs = st.session_state.bike_speed
+    bl = st.session_state.bike_lock_min
+    use_buf = st.session_state.use_station_buffers
+    ext_buf = st.session_state.extra_buffer
+    hw = st.session_state.hassle_weight
+
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = [
             pool.submit(
@@ -902,10 +911,6 @@ def _load_and_rank_itineraries(itins, ref_dt, arrive_by=False):
         ]
         parsed = [f.result() for f in futures]
 
-    parsed = [
-        inject_live_bus_wait(parse_itinerary_to_legs(it), ref_dt, ws, use_buf, ext_buf, arrive_by=arrive_by, bike_speed=bs, bike_lock=bl)
-        for it in itins
-    ]
     paired = list(zip(itins, parsed))
     paired.sort(key=lambda pair: compute_route_score(pair[1], ws, use_buf, ext_buf, hw, bs, bl)[:2])
     paired = paired[:3]
@@ -928,9 +933,9 @@ if not st.session_state.itineraries and not st.session_state.get("restored_from_
             today_sgt = datetime.now(SGT).date()
             ref_dt = datetime.combine(today_sgt, st.session_state.depart_time, tzinfo=SGT)
             is_arr = st.session_state.time_mode == "Arrive By"
-            itins = fetch_onemap_routes(start_ll, end_ll, ref_dt.isoformat(), token, arrive_by=is_arr)
+            itins = fetch_onemap_routes(qp["s"], qp["e"], ref_dt.isoformat(), token, arrive_by=is_arr)
             if itins:
-                _load_and_rank_itineraries(itins, ref_dt.isoformat(), arrive_by=is_arr)
+                _load_and_rank_itineraries(itins, ref_dt, arrive_by=is_arr)
                 r_idx = min(int(qp.get("r", "0")), len(st.session_state.itineraries) - 1)
                 st.session_state.selected_itin_idx = r_idx
                 st.session_state.active_legs = [dict(lg) for lg in st.session_state.parsed_options[r_idx]]
