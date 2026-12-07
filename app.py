@@ -1,4 +1,13 @@
+import json
+import os
+import re
+import time as pytime
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, time
+from zoneinfo import ZoneInfo
+import requests
+import streamlit as st
+
 
 @st.cache_resource
 def get_http_session():
@@ -7,14 +16,6 @@ def get_http_session():
     s.mount("https://", adapter)
     return s
 
-import json
-import os
-import re
-import time as pytime
-from datetime import datetime, timedelta, time
-from zoneinfo import ZoneInfo
-import requests
-import streamlit as st
 
 SGT = ZoneInfo("Asia/Singapore")
 
