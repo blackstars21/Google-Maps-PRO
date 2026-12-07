@@ -1271,26 +1271,26 @@ if st.session_state.active_legs:
     walk_leg_indices = []
     route_rail_lines = set()
 
-        for l_idx, lg in enumerate(st.session_state.active_legs):
-            if lg["mode"] == "WALK" and not is_internal_rail_walk(st.session_state.active_legs, l_idx):
-                walk_leg_indices.append(l_idx)
-            elif lg["mode"] in ["BUS", "SUBWAY", "TRAM"]:
-                if lg["mode"] in ["SUBWAY", "TRAM"] and lg.get("route"):
-                    route_rail_lines.add(str(lg["route"]).upper()[:2])
-                if lg.get("stops"):
-                    icon = MODE_STYLE[lg["mode"]]["icon"]
-                    for stp in lg["stops"]:
-                        transit_stop_options.append(
-                            {
-                                "leg_idx": l_idx,
-                                "mode": lg["mode"],
-                                "icon": icon,
-                                "route": lg["route"],
-                                "stop_name": stp["name"],
-                                "rem_min": stp["rem_min"],
-                                "to_name": lg["to_name"],
-                            }
-                        )
+    for l_idx, lg in enumerate(st.session_state.active_legs):
+        if lg["mode"] == "WALK" and not is_internal_rail_walk(st.session_state.active_legs, l_idx):
+            walk_leg_indices.append(l_idx)
+        elif lg["mode"] in ["BUS", "SUBWAY", "TRAM"]:
+            if lg["mode"] in ["SUBWAY", "TRAM"] and lg.get("route"):
+                route_rail_lines.add(str(lg["route"]).upper()[:2])
+            if lg.get("stops"):
+                icon = MODE_STYLE[lg["mode"]]["icon"]
+                for stp in lg["stops"]:
+                    transit_stop_options.append(
+                        {
+                            "leg_idx": l_idx,
+                            "mode": lg["mode"],
+                            "icon": icon,
+                            "route": lg["route"],
+                            "stop_name": stp["name"],
+                            "rem_min": stp["rem_min"],
+                            "to_name": lg["to_name"],
+                        }
+                    )
 
     # Live MRT Disruption Banner (only shown if a line in your active route is disrupted)
     if route_rail_lines:
@@ -1603,226 +1603,3 @@ if st.session_state.active_legs:
 <div class="hero-time">{leave_dt.strftime('%H:%M')}</div>
 <div class="hero-sub">{total_mins} min{rel_leave}</div>
 </div>
-<div class="hero-card">
-<div class="hero-lbl">🏁 Target</div>
-<div class="hero-time">{ref_dt.strftime('%H:%M')}</div>
-<div class="hero-sub">Arrive by</div>
-</div>
-</div>
-<div class="split-bar-wrap">
-<div class="prop-bar">{''.join(prop_segments)}</div>
-<div class="split-labels">
-<span>⚡ <strong>Cut It Close:</strong> <span class="tnum">{leave_latest.strftime('%H:%M')}</span> ({best_mins}m)</span>
-<span><strong>Move:</strong> {total_move}m · <strong>Wait:</strong> {total_wait}m</span>
-</div>
-</div>
-""",
-            unsafe_allow_html=True,
-        )
-    else:
-        start_lbl = "Synced Now" if cal else "Leave"
-        arrive_best = leave_dt + timedelta(minutes=best_mins)
-        arrive_worst = arrive_real + timedelta(minutes=worst_extra)
-        mins_until_arr = round((arrive_real - now_sgt).total_seconds() / 60)
-        rel_arr = f" · {fmt_rel_mins(mins_until_arr)}" if 0 < mins_until_arr < 360 else ""
-        st.markdown(
-            f"""
-<div class="hero-grid">
-<div class="hero-card">
-<div class="hero-lbl">{start_lbl}</div>
-<div class="hero-time">{leave_dt.strftime('%H:%M')}</div>
-<div class="hero-sub">SGT</div>
-</div>
-<div class="hero-card hero-card-main">
-<div class="hero-lbl">🎯 Realistic</div>
-<div class="hero-time">{arrive_real.strftime('%H:%M')}</div>
-<div class="hero-sub">{total_mins}m{rel_arr}</div>
-</div>
-<div class="hero-card">
-<div class="hero-lbl">😬 If Missed</div>
-<div class="hero-time">{arrive_worst.strftime('%H:%M')}</div>
-<div class="hero-sub">{worst_mins} min total</div>
-</div>
-</div>
-<div class="split-bar-wrap">
-<div class="prop-bar">{''.join(prop_segments)}</div>
-<div class="split-labels">
-<span>⚡ <strong>Best Case:</strong> <span class="tnum">{arrive_best.strftime('%H:%M')}</span> ({best_mins}m)</span>
-<span><strong>Move:</strong> {total_move}m · <strong>Wait:</strong> {total_wait}m</span>
-</div>
-</div>
-""",
-            unsafe_allow_html=True,
-        )
-
-    # ---------------- VERTICAL TRANSIT TIMELINE RAIL ----------------
-    for blk in timeline_blocks:
-        if blk["type"] == "connector":
-            st.markdown(
-                f"""
-<div class="tl-item">
-<div class="tl-rail">
-<div class="tl-dot-sm" style="background:{blk['color']};"></div>
-<div class="tl-line"></div>
-</div>
-<div class="tl-content">
-<div class="connector-pill">
-<span>{blk['icon']} {blk['title']}</span>
-<span class="tnum" style="opacity:0.78; font-weight:600;">{blk['start'].strftime('%H:%M')} · +{blk['duration']}m</span>
-</div>
-</div>
-</div>
-""",
-                unsafe_allow_html=True,
-            )
-        else:
-            sub_txt = f" · {blk['sub']}" if blk["sub"] else ""
-            is_live_bus = blk["mode"] == "BUS" and blk["stop_code"] and not blk.get("is_cal_leg")
-            live_strip_html = ""
-            bus_window = []
-            bus_all_before = False
-            bus_err = None
-
-            if is_live_bus:
-                arrivals, bus_err = fetch_lta_bus_arrivals(blk["stop_code"], blk["route"])
-                if arrivals and not bus_err:
-                    bus_window, bus_all_before = select_chronological_bus_window(arrivals, blk["reach_stop_dt"])
-                    likely_item = next((w for w in bus_window if w["is_likely"]), None)
-                    if likely_item:
-                        b = likely_item["bus"]
-                        d_min = max(0, round((b["eta_dt"] - blk["reach_stop_dt"]).total_seconds() / 60))
-                        load_t = LOAD_LABELS.get(b["load"], b["type"])
-                        est_tag = " (Est)" if b.get("est") else ""
-                        live_strip_html = (
-                            f"<div class='live-bus-strip'>"
-                            f"<span>📡 Next Bus{est_tag}: <strong class='tnum'>{b['eta_dt'].strftime('%H:%M')}</strong> ({d_min}m wait)</span>"
-                            f"<span>{load_t}</span>"
-                            f"</div>"
-                        )
-
-            st.markdown(
-                f"""
-<div class="tl-item">
-<div class="tl-rail">
-<div class="tl-dot" style="background:{blk['color']}; box-shadow: 0 0 0 3px {blk['color']}33;"></div>
-<div class="tl-line"></div>
-</div>
-<div class="tl-content">
-<div class="leg-box" style="border-left: 3px solid {blk['color']};">
-<div class="leg-header">
-<div style="display:flex; align-items:center; gap:8px;">
-<span class="mode-badge" style="background:{blk['color']}22; color:{blk['color']};">{blk['badge']}</span>
-<span class="leg-clock">{blk['start'].strftime('%H:%M')} → {blk['end'].strftime('%H:%M')}</span>
-</div>
-<span class="leg-dur-pill">{blk['duration']}m</span>
-</div>
-<div class="leg-name">{blk['title']}</div>
-<div class="leg-meta">{blk['end'].strftime('%H:%M')} arrive{sub_txt}</div>{live_strip_html}
-</div>
-</div>
-</div>
-""",
-                unsafe_allow_html=True,
-            )
-
-            if is_live_bus:
-                reach_str = blk["reach_stop_dt"].strftime("%H:%M")
-                with st.expander(f"Change Bus {blk['route']} / Refresh (Reach @ {reach_str})", expanded=False):
-                    if bus_err:
-                        st.warning(bus_err)
-                    elif not bus_window:
-                        st.info("No active live buses reported right now.")
-                    else:
-                        if bus_all_before:
-                            st.caption(f"ℹ️ Live LTA buses arrive before **{reach_str}** — projecting upcoming buses from live headway.")
-
-                        cols = st.columns(len(bus_window))
-                        for w_i, item in enumerate(bus_window):
-                            b = item["bus"]
-                            diff_min = round((b["eta_dt"] - blk["reach_stop_dt"]).total_seconds() / 60)
-                            if diff_min < 0:
-                                rel_txt = f"{abs(diff_min)}m early"
-                            elif diff_min == 0:
-                                rel_txt = "On arrival"
-                            else:
-                                rel_txt = f"{diff_min}m wait"
-
-                            load_txt = LOAD_LABELS.get(b["load"], "")
-                            card_cls = "bus-card bus-card-likely" if item["is_likely"] else "bus-card"
-
-                            with cols[w_i]:
-                                st.markdown(
-                                    f"""
-<div class="{card_cls}">
-<div class="bus-role">{item['role']}</div>
-<div class="bus-eta">{b['eta_dt'].strftime('%H:%M')}</div>
-<div class="bus-wait">{rel_txt}</div>
-<div class="bus-info">{load_txt} · {b['type']}</div>
-</div>
-""",
-                                    unsafe_allow_html=True,
-                                )
-                                if st.button(
-                                    "Select",
-                                    key=f"pick_bus_{blk['leg_idx']}_{w_i}",
-                                    use_container_width=True,
-                                ):
-                                    st.session_state.active_legs[blk["leg_idx"]]["wait"] = max(0, diff_min)
-                                    st.session_state.active_legs[blk["leg_idx"]]["live_injected"] = True
-                                    st.rerun()
-
-                        if st.button("🔄 Refresh Bus ETAs", key=f"ref_bus_{blk['leg_idx']}"):
-                            fetch_lta_stop_data.clear()
-                            st.rerun()
-
-                        stop_map, _ = fetch_lta_stop_data(blk["stop_code"])
-                        other_buses = []
-                        if stop_map:
-                            for svc_no, svc_arrivals in stop_map.items():
-                                if svc_no == str(blk["route"]):
-                                    continue
-                                next_eta = next(
-                                    (b["eta_dt"] for b in svc_arrivals if b["eta_dt"] >= blk["reach_stop_dt"] - timedelta(minutes=1)),
-                                    None,
-                                )
-                                if next_eta:
-                                    wait_m = max(0, round((next_eta - blk["reach_stop_dt"]).total_seconds() / 60))
-                                    other_buses.append((wait_m, next_eta, svc_no))
-
-                        other_buses.sort(key=lambda x: (x[0], x[2]))
-                        if other_buses:
-                            st.divider()
-                            st.caption(f"Other buses at {blk['stop_code']} (tap to switch if same corridor):")
-                            o_cols = st.columns(3)
-                            for o_i, (o_wait, o_eta, o_svc) in enumerate(other_buses[:6]):
-                                with o_cols[o_i % 3]:
-                                    if st.button(
-                                        f"🚌 {o_svc} · {o_eta.strftime('%H:%M')} ({o_wait}m)",
-                                        key=f"sw_bus_{blk['leg_idx']}_{o_svc}",
-                                        use_container_width=True,
-                                    ):
-                                        st.session_state.active_legs[blk["leg_idx"]]["route"] = o_svc
-                                        st.session_state.active_legs[blk["leg_idx"]]["wait"] = o_wait
-                                        st.session_state.active_legs[blk["leg_idx"]]["live_injected"] = True
-                                        st.rerun()
-
-    # Terminal Arrival Anchor Node
-    final_dest_lbl = clean_stop_name(st.session_state.active_dest_name) or "Destination"
-    st.markdown(
-        f"""
-<div class="tl-item">
-<div class="tl-rail">
-<div class="tl-dot" style="background:#2ECC71; box-shadow: 0 0 0 3px #2ECC7133;"></div>
-</div>
-<div class="tl-content">
-<div class="arrive-pill">
-<span>🏁 Arrive at {final_dest_lbl}</span>
-<span class="tnum">{arrive_real.strftime('%H:%M')}</span>
-</div>
-</div>
-</div>
-""",
-        unsafe_allow_html=True,
-    )
-
-save_trip_snapshot()
