@@ -340,6 +340,19 @@ def lookup_station_buffer(cleaned_name, mode):
         return STATION_BUFFERS[key]
     return 1 if mode == "TRAM" or key.endswith(" lrt") else 2
 
+def is_internal_rail_walk(legs, walk_idx):
+    """True when OneMap emits a short paid-area WALK leg inside the same MRT/LRT interchange."""
+    if walk_idx <= 0 or walk_idx >= len(legs) - 1:
+        return False
+    prev_lg = legs[walk_idx - 1]
+    curr_lg = legs[walk_idx]
+    next_lg = legs[walk_idx + 1]
+    if curr_lg["mode"] != "WALK":
+        return False
+    if prev_lg["mode"] not in ["SUBWAY", "TRAM"] or next_lg["mode"] not in ["SUBWAY", "TRAM"]:
+        return False
+    same_stn = prev_lg["to_name"].lower().strip() == next_lg["from_name"].lower().strip()
+    return same_stn or curr_lg.get("dist_m", 0) <= 180
 
 def get_line_color(route_code, default_color):
     prefix = "".join(ch for ch in str(route_code).upper() if ch.isalpha())[:2]
@@ -760,7 +773,6 @@ def parse_itinerary_to_legs(itin, dest_label=""):
         )
     return legs
 
-
 def compute_legs_total_mins(legs, walk_speed, use_station_buffers, extra_buffer, bike_speed=12.5, bike_lock=2):
     total = 0
     for i, leg in enumerate(legs):
@@ -769,9 +781,10 @@ def compute_legs_total_mins(legs, walk_speed, use_station_buffers, extra_buffer,
 
         if use_station_buffers and leg["mode"] in ["SUBWAY", "TRAM"]:
             is_interchange = prev_leg is not None and prev_leg["mode"] in ["SUBWAY", "TRAM"]
+            from_internal_walk = i >= 2 and is_internal_rail_walk(legs, i - 1)
             if is_interchange:
                 total += STATION_INTERCHANGE_BUFFERS.get(leg["from_name"].lower(), 3)
-            else:
+            elif not from_internal_walk:
                 total += leg.get("entry_buf", 0)
 
         move_m = get_walk_or_bike_minutes(leg, walk_speed, bike_speed, bike_lock)
@@ -779,7 +792,8 @@ def compute_legs_total_mins(legs, walk_speed, use_station_buffers, extra_buffer,
 
         if use_station_buffers and leg["mode"] in ["SUBWAY", "TRAM"]:
             next_is_mrt = next_leg is not None and next_leg["mode"] in ["SUBWAY", "TRAM"]
-            if not next_is_mrt:
+            to_internal_walk = i + 2 < len(legs) and is_internal_rail_walk(legs, i + 1)
+            if not next_is_mrt and not to_internal_walk:
                 total += leg.get("exit_buf", 0)
 
     return total + extra_buffer
@@ -806,11 +820,11 @@ def inject_live_bus_wait(legs, ref_dt, walk_speed, use_station_buffers, extra_bu
 
         if use_station_buffers and leg["mode"] in ["SUBWAY", "TRAM"]:
             is_ic = prev_leg is not None and prev_leg["mode"] in ["SUBWAY", "TRAM"]
-            cursor += timedelta(
-                minutes=STATION_INTERCHANGE_BUFFERS.get(leg["from_name"].lower(), 3)
-                if is_ic
-                else leg.get("entry_buf", 0)
-            )
+            from_internal_walk = i >= 2 and is_internal_rail_walk(legs, i - 1)
+            if is_ic:
+                cursor += timedelta(minutes=STATION_INTERCHANGE_BUFFERS.get(leg["from_name"].lower(), 3))
+            elif not from_internal_walk:
+                cursor += timedelta(minutes=leg.get("entry_buf", 0))
 
         if leg["mode"] == "BUS" and leg["stop_code"]:
             arrivals, err = fetch_lta_bus_arrivals(leg["stop_code"], leg["route"])
@@ -828,11 +842,11 @@ def inject_live_bus_wait(legs, ref_dt, walk_speed, use_station_buffers, extra_bu
 
         if use_station_buffers and leg["mode"] in ["SUBWAY", "TRAM"]:
             next_is_mrt = next_leg is not None and next_leg["mode"] in ["SUBWAY", "TRAM"]
-            if not next_is_mrt:
+            to_internal_walk = i + 2 < len(legs) and is_internal_rail_walk(legs, i + 1)
+            if not next_is_mrt and not to_internal_walk:
                 cursor += timedelta(minutes=leg.get("exit_buf", 0))
 
     return legs
-
 
 def compute_weighted_transfers(legs):
     transit_legs = [lg for lg in legs if lg["mode"] in ["BUS", "SUBWAY", "TRAM"]]
@@ -1257,26 +1271,26 @@ if st.session_state.active_legs:
     walk_leg_indices = []
     route_rail_lines = set()
 
-    for l_idx, lg in enumerate(st.session_state.active_legs):
-        if lg["mode"] == "WALK":
-            walk_leg_indices.append(l_idx)
-        elif lg["mode"] in ["BUS", "SUBWAY", "TRAM"]:
-            if lg["mode"] in ["SUBWAY", "TRAM"] and lg.get("route"):
-                route_rail_lines.add(str(lg["route"]).upper()[:2])
-            if lg.get("stops"):
-                icon = MODE_STYLE[lg["mode"]]["icon"]
-                for stp in lg["stops"]:
-                    transit_stop_options.append(
-                        {
-                            "leg_idx": l_idx,
-                            "mode": lg["mode"],
-                            "icon": icon,
-                            "route": lg["route"],
-                            "stop_name": stp["name"],
-                            "rem_min": stp["rem_min"],
-                            "to_name": lg["to_name"],
-                        }
-                    )
+        for l_idx, lg in enumerate(st.session_state.active_legs):
+            if lg["mode"] == "WALK" and not is_internal_rail_walk(st.session_state.active_legs, l_idx):
+                walk_leg_indices.append(l_idx)
+            elif lg["mode"] in ["BUS", "SUBWAY", "TRAM"]:
+                if lg["mode"] in ["SUBWAY", "TRAM"] and lg.get("route"):
+                    route_rail_lines.add(str(lg["route"]).upper()[:2])
+                if lg.get("stops"):
+                    icon = MODE_STYLE[lg["mode"]]["icon"]
+                    for stp in lg["stops"]:
+                        transit_stop_options.append(
+                            {
+                                "leg_idx": l_idx,
+                                "mode": lg["mode"],
+                                "icon": icon,
+                                "route": lg["route"],
+                                "stop_name": stp["name"],
+                                "rem_min": stp["rem_min"],
+                                "to_name": lg["to_name"],
+                            }
+                        )
 
     # Live MRT Disruption Banner (only shown if a line in your active route is disrupted)
     if route_rail_lines:
@@ -1414,6 +1428,7 @@ if st.session_state.active_legs:
         if use_station_buffers and not is_cal_leg and leg["mode"] in ["SUBWAY", "TRAM"]:
             stn_key = leg["from_name"].lower()
             is_interchange = prev_leg is not None and prev_leg["mode"] in ["SUBWAY", "TRAM"]
+            from_internal_walk = leg_idx >= 2 and is_internal_rail_walk(active_list, leg_idx - 1)
             if is_interchange:
                 ic_min = STATION_INTERCHANGE_BUFFERS.get(stn_key, 3)
                 if ic_min > 0:
@@ -1431,7 +1446,7 @@ if st.session_state.active_legs:
                     )
                     cursor = ic_end
                     total_move += ic_min
-            else:
+            elif not from_internal_walk:
                 ent_min = leg.get("entry_buf", 0)
                 if ent_min > 0:
                     ent_end = cursor + timedelta(minutes=ent_min)
@@ -1515,7 +1530,8 @@ if st.session_state.active_legs:
         # 3. MRT Station Exit Buffer
         if use_station_buffers and leg["mode"] in ["SUBWAY", "TRAM"]:
             next_is_mrt = next_leg is not None and next_leg["mode"] in ["SUBWAY", "TRAM"]
-            if not next_is_mrt:
+            to_internal_walk = leg_idx + 2 < len(active_list) and is_internal_rail_walk(active_list, leg_idx + 1)
+            if not next_is_mrt and not to_internal_walk:
                 ext_min = leg.get("exit_buf", 0)
                 if ext_min > 0:
                     ext_end = cursor + timedelta(minutes=ext_min)
