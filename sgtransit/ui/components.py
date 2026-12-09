@@ -1,0 +1,211 @@
+"""Pure HTML builders for the custom-styled parts of the UI.
+Everything dynamic goes through `esc()`; nothing here touches Streamlit."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from ..stations import LINE_NAMES, LOAD_LABELS, MODE_STYLE, RAIL, TRANSIT, clean_stop_name, line_code
+from ..util import esc, fmt_rel_mins, hm, minutes_between
+from .icons import MODE_ICON, icon
+
+
+def header_html(now, demo: bool) -> str:
+    pill = (
+        "<div class='live-pill demo tnum'><span class='pulse-dot'></span>DEMO DATA</div>"
+        if demo
+        else f"<div class='live-pill tnum'><span class='pulse-dot'></span>SGT {hm(now)}</div>"
+    )
+    return (
+        "<div class='nav-bar'><div class='brand-wrap'>"
+        f"<div class='brand-icon'>{icon('train', 21)}</div><div>"
+        "<div class='brand-title'>SG Transit</div>"
+        "<div class='brand-sub'>Live buses · station-depth timing</div></div></div>"
+        f"{pill}</div>"
+    )
+
+
+def summary_html(origin, dest, when) -> str:
+    return (
+        "<div class='summary-bar'><span class='route-txt'>"
+        f"<span class='dot' style='background:#16A34A'></span>{esc(origin)}"
+        f"<span class='muted'>→</span><span class='dot' style='background:#DC2626'></span>{esc(dest)}"
+        f"</span><span class='when'>{esc(when)}</span></div>"
+    )
+
+
+def mode_badge(b) -> str:
+    mode, dm, c, route = b["mode"], b["display_mode"], b["color"], b["route"]
+    if mode in RAIL:
+        code = line_code(route)
+        name = LINE_NAMES.get(code, MODE_STYLE[mode]["name"])
+        return (
+            f"<span class='line-badge' style='background:{c}'>{esc(code or MODE_STYLE[mode]['name'])}</span>"
+            f"<span class='line-name'>{esc(name)}</span>"
+        )
+    label = (route or "Bus") if mode == "BUS" else MODE_STYLE[dm]["name"]
+    return f"<span class='mode-badge' style='background:{c}1F;color:{c}'>{icon(MODE_ICON[dm], 14)}{esc(label)}</span>"
+
+
+def _bar_segments(plan) -> str:
+    out = []
+    for b in plan["blocks"]:
+        if b["duration"] <= 0:
+            continue
+        if b["type"] == "leg":
+            out.append(f"<div style='flex:{b['duration']};background:{b['color']}'></div>")
+        else:
+            cls = "seg-wait" if b.get("kind") == "wait" else "seg-move"
+            out.append(f"<div class='{cls}' style='flex:{b['duration']}'></div>")
+    return "".join(out)
+
+
+def _stat(lbl, val, sub="") -> str:
+    return (
+        f"<div class='stat'><div class='stat-lbl'>{esc(lbl)}</div>"
+        f"<div class='stat-val'>{val}</div><div class='stat-sub'>{esc(sub)}&nbsp;</div></div>"
+    )
+
+
+def hero_html(plan, mode, now, cal, fare, walk_m) -> str:
+    total, extra = plan["total"], plan["worst_extra"]
+    walk_txt = f"{walk_m:,} m" if walk_m else "—"
+
+    if mode == "arr" and not cal:
+        leave, target, arrive = plan["start"], plan["target"], plan["arrive"]
+        until = minutes_between(now, leave)
+        if plan.get("late"):
+            chip, chip_cls = "Can't make it", "bad"
+        elif until > 0:
+            chip, chip_cls = fmt_rel_mins(until), ""
+        elif until >= -1:
+            chip, chip_cls = "Leave now", ""
+        else:
+            chip, chip_cls = "Time passed", "bad"
+        early = minutes_between(arrive, target)
+        kicker, big = "Leave by", hm(leave)
+        meta = f"Arrive {hm(arrive)} · {total} min door to door" + (f" · {early}m spare" if early > 0 else "")
+        stats = _stat("Safe leave", hm(leave - timedelta(minutes=extra)), f"+{extra}m if you miss one") + _stat(
+            "Target", hm(target), "arrive by"
+        )
+    else:
+        start, arrive = plan["start"], plan["arrive"]
+        until = minutes_between(now, start)
+        kicker = "Synced · arrive" if cal else "Arrive"
+        big, chip, chip_cls = hm(arrive), f"{total} min", ""
+        if cal:
+            meta = f"From your current stop at {hm(start)}"
+        elif mode == "now" or until <= 0:
+            meta = f"Leave now · {hm(start)}"
+        else:
+            meta = f"Leave {hm(start)} · {fmt_rel_mins(until)}"
+
+        stats = _stat("If missed", hm(arrive + timedelta(minutes=extra)), f"+{extra}m") + _stat(
+            "Total", f"{total}m", "door to door"
+        )
+    third = _stat("Walk", walk_txt, f"fare S${fare}" if fare else "")
+    left = f"{plan['move']}m moving"
+    right = [f"{plan['wait']}m waiting"]
+    if plan["buffer"]:
+        right.append(f"{plan['buffer']}m buffer")
+    return (
+        "<div class='hero'><div class='hero-top'><div>"
+        f"<div class='hero-kicker'>{icon('flag', 13)}{esc(kicker)}</div>"
+        f"<div class='hero-big'>{esc(big)}</div></div>"
+        f"<div class='hero-chip {chip_cls}'>{esc(chip)}</div></div>"
+        f"<div class='hero-meta'>{esc(meta)}</div>"
+        f"<div class='hero-stats'>{stats}{third}</div>"
+        f"<div class='prop-bar'>{_bar_segments(plan)}</div>"
+        f"<div class='split-labels'><span>{left}</span><span>{esc(' · '.join(right))}</span></div></div>"
+    )
+
+
+def slack_html(sl) -> str:
+    return (
+        f"<div class='slack-pill'><span>{icon('clock', 15)} Leave as late as "
+        f"<strong class='tnum'>{hm(sl['leave_by'])}</strong> and still catch "
+        f"{icon('bus', 14)} {esc(sl['route'])} at <span class='tnum'>{hm(sl['eta'])}</span></span>"
+        f"<span class='tnum' style='white-space:nowrap'>{sl['mins']}m spare</span></div>"
+    )
+
+
+def banner_html(ic, text) -> str:
+    return f"<div class='banner'>{icon(ic, 16)}<span>{esc(text)}</span></div>"
+
+
+def connector_html(b) -> str:
+    return (
+        "<div class='tl-item'><div class='tl-rail'>"
+        f"<div class='tl-dot-sm' style='background:{b['color']}'></div><div class='tl-line'></div></div>"
+        "<div class='tl-content'><div class='connector-pill'>"
+        f"<span>{icon(b['icon'], 14)}{esc(b['title'])}</span>"
+        f"<span class='tnum muted' style='white-space:nowrap;font-weight:600'>{hm(b['start'])} · +{b['duration']}m</span>"
+        "</div></div></div>"
+    )
+
+
+def leg_html(b, leg) -> str:
+    meta = f"Arrive {hm(b['end'])}" + (f" · {b['sub']}" if b["sub"] else "")
+    link = ""
+    if b["mode"] == "WALK" and leg.get("from_ll") and leg.get("to_ll"):
+        tm = "bicycling" if b["display_mode"] == "BIKE" else "walking"
+        url = (
+            f"https://www.google.com/maps/dir/?api=1&origin={leg['from_ll']}&destination={leg['to_ll']}&travelmode={tm}"
+        )
+        link = f" · <a href='{esc(url)}' target='_blank' rel='noopener noreferrer'>directions ↗</a>"
+
+    strip = ""
+    bus = b.get("bus")
+    if bus:
+        load = LOAD_LABELS.get(bus.get("load"), "")
+        src = "Your pick" if bus.get("picked") else ("Live" if bus.get("live") else "Projected")
+        wait = max(0, minutes_between(b["reach"], bus["eta"]))
+        strip = (
+            "<div class='live-bus-strip'>"
+            f"<span>{icon('bus', 14)} {src}: bus at <strong class='tnum'>{hm(bus['eta'])}</strong> ({wait}m wait)</span>"
+            f"<span>{esc(load)}</span></div>"
+        )
+
+    stops_html = ""
+    stops = leg.get("stops") or []
+    if b["mode"] in TRANSIT and len(stops) > 2 and not b["is_cal"]:
+        rows = "".join(
+            f"<li><span class='tnum'>{hm(b['end'] - timedelta(minutes=s['rem_min']))}</span><span>{esc(s['name'])}</span></li>"
+            for s in stops
+        )
+        stops_html = (
+            f"<details class='stops'><summary>{len(stops) - 1} stops · show all</summary><ol>{rows}</ol></details>"
+        )
+
+    c = b["color"]
+    return (
+        "<div class='tl-item'><div class='tl-rail'>"
+        f"<div class='tl-dot' style='background:{c};box-shadow:0 0 0 4px {c}2B'></div>"
+        f"<div class='tl-line' style='background:{c}66'></div></div>"
+        f"<div class='tl-content'><div class='leg-box' style='border-left:4px solid {c}'>"
+        f"<div class='leg-header'><div class='leg-head-l'>{mode_badge(b)}"
+        f"<span class='leg-clock tnum'>{hm(b['start'])} → {hm(b['end'])}</span></div>"
+        f"<span class='leg-dur-pill tnum'>{b['duration']}m</span></div>"
+        f"<div class='leg-name'>{esc(b['title'])}</div>"
+        f"<div class='leg-meta'>{esc(meta)}{link}</div>{strip}{stops_html}</div></div></div>"
+    )
+
+
+def arrive_html(dest_name, arrive) -> str:
+    return (
+        "<div class='tl-item'><div class='tl-rail'><div class='tl-dot' style='background:#16A34A;box-shadow:0 0 0 4px #16A34A2B'></div></div>"
+        "<div class='tl-content'><div class='arrive-pill'>"
+        f"<span>{icon('pin', 17)} Arrive at {esc(clean_stop_name(dest_name) or 'Destination')}</span>"
+        f"<span class='tnum'>{hm(arrive)}</span></div></div></div>"
+    )
+
+
+def bus_card_html(item, wb, rel, info, is_pick, bus_picked) -> str:
+    cls = "bus-card" + (
+        " bus-card-picked" if is_pick else (" bus-card-likely" if item["is_likely"] and not bus_picked else "")
+    )
+    return (
+        f"<div class='{cls}'><div class='bus-role'>{esc(item['role'])}</div>"
+        f"<div class='bus-eta'>{hm(wb['eta'])}</div><div class='bus-wait'>{esc(rel)}</div>"
+        f"<div class='bus-info'>{esc(info)}</div></div>"
+    )
