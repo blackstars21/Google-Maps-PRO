@@ -12,15 +12,15 @@ from .icons import MODE_ICON, icon
 
 def header_html(now, demo: bool) -> str:
     pill = (
-        "<div class='live-pill demo tnum'><span class='pulse-dot'></span>DEMO DATA</div>"
+        "<div class='live-pill demo tnum'><span class='pulse-dot'></span>Demo data</div>"
         if demo
-        else f"<div class='live-pill tnum'><span class='pulse-dot'></span>SGT {hm(now)}</div>"
+        else f"<div class='live-pill tnum'><span class='pulse-dot'></span>Live {hm(now)}</div>"
     )
     return (
         "<div class='nav-bar'><div class='brand-wrap'>"
         f"<div class='brand-icon'>{icon('train', 21)}</div><div>"
         "<div class='brand-title'>SG Transit</div>"
-        "<div class='brand-sub'>Live buses · station-depth timing</div></div></div>"
+        "<div class='brand-sub'>Live buses, station-aware timing</div></div></div>"
         f"{pill}</div>"
     )
 

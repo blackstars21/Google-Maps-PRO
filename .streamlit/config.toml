@@ -11,7 +11,7 @@ runOnSave = false
 
 # No `base` is set, so Streamlit follows the visitor's OS light/dark preference.
 [theme.light]
-primaryColor = "#2563EB"
+primaryColor = "#14213A"
 
 [theme.dark]
-primaryColor = "#60A5FA"
+primaryColor = "#FFC72C"

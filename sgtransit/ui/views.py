@@ -159,7 +159,7 @@ def quick_trips() -> None:
         )
         return
     st.markdown(
-        "<div class='field-lbl' style='margin:14px 0 6px'>Quick trips · leave now</div>", unsafe_allow_html=True
+        "<div class='sec-lbl' style='margin:16px 0 6px'>Quick trips, leaving now</div>", unsafe_allow_html=True
     )
     cols = st.columns(2)
     for i, (a, b) in enumerate(pairs):
