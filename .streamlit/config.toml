@@ -1,0 +1,17 @@
+[client]
+toolbarMode = "minimal"        # hides the Deploy button / dev menu for visitors
+showErrorDetails = "none"      # never leak stack traces (and secrets paths) to the page
+
+[browser]
+gatherUsageStats = false
+
+[server]
+enableXsrfProtection = true
+runOnSave = false
+
+# No `base` is set, so Streamlit follows the visitor's OS light/dark preference.
+[theme.light]
+primaryColor = "#2563EB"
+
+[theme.dark]
+primaryColor = "#60A5FA"

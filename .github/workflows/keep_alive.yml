@@ -2,73 +2,52 @@ name: Keep Streamlit App Alive
 
 on:
   schedule:
-    - cron: "0 */8 * * *"
+    - cron: "0 */8 * * *"     # Community Cloud hibernates after ~12 h idle
   workflow_dispatch:
+
+# Only one run at a time; a new one cancels a stuck one.
+concurrency:
+  group: keep-alive
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: write              # lets the last step re-arm this schedule (see below)
 
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      # Set a repository *variable* APP_URL (Settings → Secrets and variables → Actions → Variables)
+      # to change the target without editing this file.
+      APP_URL: ${{ vars.APP_URL || 'https://app-maps-pro-ian.streamlit.app/' }}
     steps:
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
-      - name: Install Playwright & Chromium
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-v1
+
+      - name: Install Playwright + Chromium
         run: |
           pip install playwright
           playwright install --with-deps chromium
 
-      - name: Open Streamlit App & Wait for WebSocket
+      - name: Open the app and hold the WebSocket
+        run: python scripts/keep_alive.py
+
+      # GitHub silently disables scheduled workflows after 60 days with no repo activity,
+      # which would let the app hibernate again. Re-enabling the workflow resets that timer.
+      - name: Re-arm this schedule
+        if: always()
+        continue-on-error: true
         env:
-              APP_URL: "https://app-maps-pro-ian.streamlit.app/"
-        run: |
-          python - << 'EOF'
-          import os
-          import time
-          from playwright.sync_api import sync_playwright
-
-          url = os.environ["APP_URL"]
-          with sync_playwright() as p:
-              browser = p.chromium.launch(headless=True)
-              page = browser.new_page()
-              print(f"Navigating to {url}...")
-              page.goto(url, wait_until="domcontentloaded", timeout=60000)
-
-              # Poll all frames (top-level + Streamlit Cloud inner iframe) for up to 90s
-              deadline = time.time() + 90
-              awake = False
-              while time.time() < deadline:
-                  for frame in page.frames:
-                      # If sleeping, click the wake-up button
-                      try:
-                          wake_btn = frame.locator("button:has-text('get this app back up')")
-                          if wake_btn.count() > 0 and wake_btn.first.is_visible():
-                              print("App was sleeping. Clicking wake-up button...")
-                              wake_btn.first.click()
-                              time.sleep(3)
-                      except Exception:
-                          pass
-
-                      # Check if Streamlit app container has mounted
-                      try:
-                          app_root = frame.locator('[data-testid="stAppViewContainer"], [data-testid="stApp"]')
-                          if app_root.count() > 0:
-                              awake = True
-                              break
-                      except Exception:
-                          pass
-
-                  if awake:
-                      break
-                  time.sleep(2)
-
-              if not awake:
-                  print(f"Final URL: {page.url} | Title: {page.title()}")
-                  raise RuntimeError("Timed out waiting for Streamlit app container inside frames.")
-
-              # Keep WebSocket alive briefly so Streamlit registers active traffic
-              page.wait_for_timeout(5000)
-              print("App is awake and WebSocket connected!")
-              browser.close()
-          EOF
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keep_alive.yml/enable"

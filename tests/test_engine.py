@@ -1,0 +1,208 @@
+from datetime import datetime, timedelta
+
+import pytest
+
+from sgtransit.config import DEFAULTS, SGT
+from sgtransit.engine import (
+    is_internal_rail_walk,
+    plan_trip,
+    route_score,
+    select_bus_window,
+    simulate,
+    weighted_transfers,
+)
+
+NOW = datetime(2026, 6, 1, 8, 0, tzinfo=SGT)
+CFG = {**DEFAULTS, "walk_speed": 1.0}
+
+
+def leg(mode, **kw):
+    base = {
+        "mode": mode,
+        "title": mode,
+        "subtitle": "",
+        "route": "",
+        "from_name": "A",
+        "to_name": "B",
+        "from_ll": "",
+        "to_ll": "",
+        "stop_code": "",
+        "to_stop_code": "",
+        "dist_m": 300,
+        "num_stops": 0,
+        "stops": [],
+        "duration": 5,
+        "wait": 0,
+        "headway": 0,
+        "entry_buf": 0,
+        "exit_buf": 0,
+        "geom": "",
+        "use_bike": False,
+        "picked_eta": None,
+    }
+    base.update(kw)
+    return base
+
+
+def arrivals(*mins_from_now, now=NOW):
+    return [{"eta": now + timedelta(minutes=m), "load": "SEA", "type": "SD", "wab": False} for m in mins_from_now]
+
+
+def fake_lookup(arr):
+    return lambda stop, svc: (arr, None)
+
+
+BUS_TRIP = [
+    leg("WALK", duration=5, to_name="Stop"),
+    leg("BUS", route="174", stop_code="12345", duration=20, headway=10, from_name="Stop", to_name="Stn"),
+    leg("WALK", duration=5, from_name="Stn"),
+]
+
+
+# ------------------------------------------------------------------ bus window
+def test_window_picks_likely_and_next():
+    arr = arrivals(3, 13, 23)
+    window, all_before = select_bus_window(arr, NOW + timedelta(minutes=5))
+    roles = [w["role"] for w in window]
+    assert any("Earlier" in r for r in roles) and any("Likely" in r for r in roles)
+    likely = next(w for w in window if w["is_likely"])
+    assert likely["bus"]["eta"] == NOW + timedelta(minutes=13)
+    assert not all_before
+
+
+def test_window_projects_beyond_live_buses_using_headway():
+    arr = arrivals(3, 13, 23)
+    window, all_before = select_bus_window(arr, NOW + timedelta(minutes=50))
+    likely = next(w for w in window if w["is_likely"])
+    assert likely["bus"]["est"] is True
+    assert likely["bus"]["eta"] >= NOW + timedelta(minutes=50) - timedelta(seconds=30)
+    assert all_before
+
+
+def test_window_empty_is_safe():
+    assert select_bus_window([], NOW) == ([], False)
+
+
+# -------------------------------------------------------------------- simulate
+def test_simulate_live_bus_sets_wait_and_slack():
+    p = simulate(BUS_TRIP, NOW, CFG, live=True, lookup=fake_lookup(arrivals(12, 22, 32)))
+    # leave 08:00 → at stop 08:05 → bus 08:12 → 7 min wait → ride 20 → walk 5
+    assert p["wait"] == 7
+    assert p["total"] == 5 + 7 + 20 + 5
+    assert p["slack"]["mins"] == 7
+    assert p["slack"]["leave_by"] == NOW + timedelta(minutes=7)
+
+
+def test_simulate_falls_back_to_static_wait_without_live_data():
+    trip = [dict(x) for x in BUS_TRIP]
+    trip[1]["wait"] = 4
+    p = simulate(trip, NOW, CFG, live=False, lookup=fake_lookup(arrivals(12)))
+    assert p["wait"] == 4 and p["slack"] is None
+
+
+def test_lookup_failure_degrades_to_static_wait():
+    trip = [dict(x) for x in BUS_TRIP]
+    trip[1]["wait"] = 6
+    p = simulate(trip, NOW, CFG, live=True, lookup=lambda *_: (None, "LTA down"))
+    assert p["wait"] == 6
+
+
+def test_picked_bus_is_absolute_and_overrides_live():
+    trip = [dict(x) for x in BUS_TRIP]
+    trip[1]["picked_eta"] = (NOW + timedelta(minutes=22)).isoformat()
+    p = simulate(trip, NOW, CFG, live=True, lookup=fake_lookup(arrivals(12, 22, 32)))
+    assert p["wait"] == 17  # 08:05 → 08:22
+
+
+def test_walk_speed_scales_walk_legs_only():
+    fast = simulate(BUS_TRIP, NOW, {**CFG, "walk_speed": 1.25}, live=False)
+    slow = simulate(BUS_TRIP, NOW, {**CFG, "walk_speed": 0.75}, live=False)
+    assert fast["total"] < slow["total"]
+
+
+def test_bike_replaces_walk_time():
+    trip = [dict(x) for x in BUS_TRIP]
+    trip[0] = {**trip[0], "duration": 20, "dist_m": 1500, "use_bike": True}
+    walking = simulate([{**trip[0], "use_bike": False}, *trip[1:]], NOW, CFG, live=False)
+    biking = simulate(trip, NOW, CFG, live=False)
+    assert biking["total"] < walking["total"]
+    assert any(b.get("display_mode") == "BIKE" for b in biking["blocks"])
+
+
+RAIL_TRIP = [
+    leg("WALK", duration=4, to_name="Bugis MRT"),
+    leg("SUBWAY", route="EW", from_name="Bugis MRT", to_name="Paya Lebar MRT", duration=6, entry_buf=3, exit_buf=2),
+    leg("SUBWAY", route="CC", from_name="Paya Lebar MRT", to_name="Serangoon MRT", duration=8, entry_buf=3, exit_buf=2),
+    leg("WALK", duration=3, from_name="Serangoon MRT"),
+]
+
+
+def test_station_buffers_toggle():
+    on = simulate(RAIL_TRIP, NOW, CFG, live=False)
+    off = simulate(RAIL_TRIP, NOW, {**CFG, "use_station_buffers": False}, live=False)
+    assert on["total"] > off["total"]
+    titles = [b["title"] for b in on["blocks"] if b["type"] == "connector"]
+    assert any(t.startswith("Enter Bugis") for t in titles)
+    assert any(t.startswith("Interchange at Paya Lebar") for t in titles)
+    assert any(t.startswith("Exit Serangoon") for t in titles)
+    assert not any(t.startswith("Exit Paya Lebar") for t in titles)  # no street exit mid-journey
+
+
+def test_internal_rail_walk_detection():
+    legs = [leg("SUBWAY", to_name="X"), leg("WALK", dist_m=90), leg("SUBWAY", from_name="X")]
+    assert is_internal_rail_walk(legs, 1)
+    legs[1]["dist_m"] = 900
+    legs[2]["from_name"] = "Elsewhere"
+    assert not is_internal_rail_walk(legs, 1)
+
+
+def test_calibration_restarts_from_current_stop():
+    cal = {"leg_idx": 1, "rem_min": 9, "stop_name": "Mid Stop", "cal_dt": (NOW + timedelta(minutes=10)).isoformat()}
+    p = simulate(BUS_TRIP, None, CFG, live=True, cal=cal, lookup=fake_lookup([]))
+    assert p["start"] == NOW + timedelta(minutes=10)
+    assert p["total"] == 9 + 5  # remaining ride + final walk
+
+
+def test_safety_buffer_is_added():
+    base = simulate(BUS_TRIP, NOW, CFG, live=False)
+    buf = simulate(BUS_TRIP, NOW, {**CFG, "extra_buffer": 7}, live=False)
+    assert buf["total"] == base["total"] + 7
+
+
+# ----------------------------------------------------------------------- plan
+@pytest.mark.parametrize("target_min", [40, 55, 63])
+def test_arrive_by_finds_latest_departure_that_makes_target(target_min):
+    ref = NOW + timedelta(minutes=target_min)
+    lookup = fake_lookup(arrivals(12, 22, 32))
+    p = plan_trip(BUS_TRIP, CFG, ref, "arr", NOW, lookup=lookup)
+    assert p["arrive"] <= ref
+    later = simulate(BUS_TRIP, p["start"] + timedelta(minutes=1), CFG, live=True, lookup=lookup)
+    assert later["arrive"] > ref, "departing a minute later should miss the target"
+
+
+def test_arrive_by_unreachable_is_flagged_late():
+    p = plan_trip(BUS_TRIP, CFG, NOW + timedelta(minutes=20), "arr", NOW, lookup=fake_lookup(arrivals(12)))
+    assert p["late"] is True and p["arrive"] > NOW + timedelta(minutes=20)
+
+
+def test_future_trip_does_not_use_live_data():
+    called = []
+
+    def lookup(*a):
+        called.append(a)
+        return arrivals(1), None
+
+    ref = NOW + timedelta(hours=5)
+    p = plan_trip(BUS_TRIP, CFG, ref, "dep", NOW, lookup=lookup)
+    assert not p["live"] and not called
+
+
+# -------------------------------------------------------------------- ranking
+def test_transfers_are_penalised_but_not_in_displayed_time():
+    two = [leg("BUS", route="1"), leg("SUBWAY", route="EW")]
+    assert weighted_transfers(two) == (1.0, 1)
+    assert weighted_transfers([leg("BUS", route="1")]) == (0.0, 0)
+    p = {"total": 30}
+    score, n = route_score(p, two, {**CFG, "hassle_weight": 1.0})
+    assert score > 30 and n == 1
+    assert route_score(p, two, {**CFG, "hassle_weight": 0.0})[0] == 30
