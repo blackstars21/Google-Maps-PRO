@@ -22,6 +22,7 @@ arrivals** — and plans *backwards* from a deadline against the real buses.
 | **Arrive-by that respects real buses** | Binary-searches the latest departure that still makes your target with live ETAs, and shows a "safe leave" time if you miss one |
 | **Live LTA buses** | Earlier / Likely / Next buses around the moment *you* reach the stop, load & deck type, projected beyond LTA's 3-bus horizon from the observed headway |
 | **Station-aware MRT timing** | Entry/exit buffers by station depth tier, interchange times, internal-transfer walks folded into compact connectors |
+| **Rain mode** | Toggle to rank routes by minutes walked in the open; underground links, MRT interchanges and station/mall links count as dry (override per walk under Tweak) |
 | **Your pace** | Walking-speed multiplier, bike swap for any walking leg (speed + unlock/lock + traffic lights), per-leg overrides |
 | **"On board" sync** | Already on a bus/train? Pick your stop and the plan restarts from now |
 | **Disruption alerts** | LTA train-service alerts filtered to the lines in *your* route |

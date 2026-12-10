@@ -5,6 +5,7 @@ import pytest
 from sgtransit.config import DEFAULTS, SGT
 from sgtransit.engine import (
     is_internal_rail_walk,
+    is_sheltered_walk,
     plan_trip,
     route_score,
     select_bus_window,
@@ -206,3 +207,44 @@ def test_transfers_are_penalised_but_not_in_displayed_time():
     score, n = route_score(p, two, {**CFG, "hassle_weight": 1.0})
     assert score > 30 and n == 1
     assert route_score(p, two, {**CFG, "hassle_weight": 0.0})[0] == 30
+
+
+def _walk_trip(walk_kw):
+    return [
+        leg("WALK", duration=10, from_name="Home", to_name="Bus Stop", **walk_kw),
+        leg("SUBWAY", route="EW", from_name="Bugis MRT", to_name="Paya Lebar MRT", duration=6),
+    ]
+
+
+def test_rain_mode_penalises_outdoor_walking_only_when_on():
+    legs = _walk_trip({})
+    p = simulate(legs, NOW, CFG, live=False)
+    assert p["exposed_walk"] == 10
+    dry = route_score(p, legs, CFG)[0]
+    wet = route_score(p, legs, {**CFG, "rain_mode": True})[0]
+    assert wet > dry
+
+
+def test_sheltered_walks_are_not_penalised():
+    covered = _walk_trip({"sheltered": True})
+    p = simulate(covered, NOW, CFG, live=False)
+    assert p["exposed_walk"] == 0
+    assert route_score(p, covered, {**CFG, "rain_mode": True})[0] == route_score(p, covered, CFG)[0]
+
+
+def test_station_to_station_link_counts_as_sheltered():
+    legs = [
+        leg("WALK", duration=4, from_name="City Hall MRT", to_name="Raffles City Mall"),
+        leg("BUS", route="36", duration=5),
+    ]
+    assert is_sheltered_walk(legs, 0)
+    assert simulate(legs, NOW, CFG, live=False)["exposed_walk"] == 0
+
+
+def test_rain_mode_prefers_less_walking_route():
+    long_walk = [leg("WALK", duration=12, to_name="Stop A"), leg("BUS", route="1", duration=5)]
+    short_walk = [leg("WALK", duration=2, to_name="Stop B"), leg("BUS", route="2", duration=18)]
+    rain = {**CFG, "rain_mode": True}
+    s = lambda legs, c: route_score(simulate(legs, NOW, c, live=False), legs, c)[0]  # noqa: E731
+    assert s(long_walk, CFG) < s(short_walk, CFG)  # dry: faster wins
+    assert s(short_walk, rain) < s(long_walk, rain)  # rain: less walking wins

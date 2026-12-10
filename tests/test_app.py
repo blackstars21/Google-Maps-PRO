@@ -137,3 +137,11 @@ def test_tweaks_apply_in_the_same_run_as_the_edit():
     assert not at.exception
     assert selected_card_minutes(at) > before
     assert int(hero(at)[1].split()[0]) == selected_card_minutes(at)  # card and hero agree
+
+
+def test_rain_mode_toggle_shows_outdoor_minutes():
+    at = trip_at()
+    assert not any("outdoors" in b.label for b in at.button)
+    at.toggle(key="rain_mode").set_value(True).run()
+    assert not at.exception
+    assert any("outdoors" in b.label for b in at.button)

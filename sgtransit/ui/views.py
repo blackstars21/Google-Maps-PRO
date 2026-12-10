@@ -12,6 +12,7 @@ from .. import clients
 from ..config import AUTO_REFRESH_SECONDS
 from ..engine import (
     is_internal_rail_walk,
+    is_sheltered_walk,
     plan_trip,
     route_score,
     simulate,
@@ -111,6 +112,12 @@ def search_panel() -> None:
             on_change=on_mode,
             selection_mode="single",
             label_visibility="collapsed",
+        )
+        st.toggle(
+            "☂ Rain mode",
+            key="rain_mode",
+            help="Ranks routes by time spent walking in the open. Underground links, MRT interchanges and "
+            "sheltered walks count as dry (mark any walk as sheltered under Tweak).",
         )
         c1, c2, c3 = st.columns([2.1, 0.8, 2.3], vertical_alignment="center")
         with c1:
@@ -446,6 +453,7 @@ def _toolbar(legs, rv):
 
     with tb3:
         with st.popover("Pace", icon=":material/tune:", **stretch(st.popover)):
+            st.toggle("☂ Rain mode (avoid walking outdoors)", key="rain_mode")
             st.slider("Walking pace (1.2× = faster)", 0.70, 1.50, step=0.05, key="walk_speed")
             st.toggle("Add MRT entry, exit & interchange time", key="use_station_buffers")
             st.number_input("Extra safety buffer (min)", 0, 30, step=1, key="extra_buffer")
@@ -476,6 +484,12 @@ def _toolbar(legs, rv):
                         "Entry", 0, 15, int(lg.get("entry_buf", 0)), key=f"ed_en_{rv}_{i}"
                     )
                     lg["exit_buf"] = s2.number_input("Exit", 0, 15, int(lg.get("exit_buf", 0)), key=f"ed_ex_{rv}_{i}")
+                if lg["mode"] == "WALK" and not is_internal_rail_walk(legs, i):
+                    lg["sheltered"] = st.checkbox(
+                        "Sheltered / underground (counts as dry in rain mode)",
+                        value=is_sheltered_walk(legs, i),
+                        key=f"ed_sh_{rv}_{i}",
+                    )
 
 
 def results_view() -> None:
@@ -527,6 +541,8 @@ def results_view() -> None:
             chg = "Direct" if n_tr == 0 else f"{n_tr} chg"
             fare = options[idx].get("fare")
             line3 = f"{chg} · S\\${fare}" if fare else chg
+            if c["rain_mode"]:
+                line3 += f" · ☂ {p['exposed_walk']}m outdoors"
             with cols[rank]:
                 if st.button(
                     f"**{total} min**\n{when}\n{chain}\n{line3}",

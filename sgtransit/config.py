@@ -16,6 +16,7 @@ SNAPSHOT_DIR = os.path.join(tempfile.gettempdir(), "sg_transit")
 SNAPSHOT_MAX_AGE = timedelta(hours=12)
 MAX_OPTIONS = 3
 MAX_WALK_M = 2500
+RAIN_WALK_WEIGHT = 3.0  # extra ranking cost per minute walked outdoors in rain mode
 
 # Singapore bounding box (lat_min, lat_max, lon_min, lon_max). Used to reject
 # garbage coordinates from URLs / typed pins before they reach an API.
@@ -32,6 +33,7 @@ DEFAULTS = {
     "use_station_buffers": True,
     "extra_buffer": 0,  # personal safety buffer, minutes
     "hassle_weight": 1.0,  # ranking only; never added to displayed times
+    "rain_mode": False,  # rank routes by minutes spent walking in the open
 }
 
 

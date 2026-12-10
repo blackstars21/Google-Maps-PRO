@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from .config import LIVE_WINDOW
+from .config import LIVE_WINDOW, RAIN_WALK_WEIGHT
 from .stations import (
     MODE_STYLE,
     RAIL,
@@ -35,6 +35,25 @@ def is_internal_rail_walk(legs, i) -> bool:
         return False
     same = prev_lg["to_name"].lower().strip() == nxt["from_name"].lower().strip()
     return same or cur.get("dist_m", 0) <= 180
+
+
+_COVERED_HINTS = ("mrt", "lrt", "interchange", "station", "mall", "plaza", "centre", "center")
+
+
+def is_sheltered_walk(legs, i) -> bool:
+    """True if a WALK leg is probably under cover: marked by the user, inside a
+    rail interchange, or a link between two stations/malls (underground or
+    linkway). OneMap has no shelter data, so this is a heuristic the user can
+    override per leg (the `sheltered` flag)."""
+    leg = legs[i]
+    if leg["mode"] != "WALK":
+        return False
+    if "sheltered" in leg and leg["sheltered"] is not None:
+        return bool(leg["sheltered"])
+    if is_internal_rail_walk(legs, i):
+        return True
+    a, b = leg["from_name"].lower(), leg["to_name"].lower()
+    return any(h in a for h in _COVERED_HINTS) and any(h in b for h in _COVERED_HINTS)
 
 
 def move_minutes(leg, cfg) -> int:
@@ -146,7 +165,7 @@ def simulate(legs, start_dt, cfg, live, cal=None, lookup=None):
 
     blocks = []
     state = {"cursor": start_dt}
-    move_total = wait_total = worst_extra = 0
+    move_total = wait_total = worst_extra = exposed_walk = 0
     slack = None
     seen_transit = False
     use_buf = cfg["use_station_buffers"]
@@ -254,6 +273,8 @@ def simulate(legs, start_dt, cfg, live, cal=None, lookup=None):
         )
         state["cursor"] = end
         move_total += move
+        if mode == "WALK" and not is_cal and not is_sheltered_walk(legs, i):
+            exposed_walk += move
 
         if mode in TRANSIT and not is_cal:
             if bus and bus.get("next_eta"):
@@ -281,6 +302,7 @@ def simulate(legs, start_dt, cfg, live, cal=None, lookup=None):
         "wait": wait_total,
         "buffer": int(cfg["extra_buffer"]),
         "worst_extra": worst_extra,
+        "exposed_walk": exposed_walk,
         "blocks": blocks,
         "slack": slack,
         "live": live,
@@ -327,4 +349,6 @@ def plan_trip(legs, cfg, ref_dt, mode, now, cal=None, lookup=None):
 def route_score(plan, legs, cfg):
     c_eff, n_tr = weighted_transfers(legs)
     penalty = cfg["hassle_weight"] * (1.5 * c_eff * c_eff + 1.5 * c_eff)
+    if cfg.get("rain_mode"):
+        penalty += RAIN_WALK_WEIGHT * plan.get("exposed_walk", 0)
     return plan["total"] + penalty, n_tr
