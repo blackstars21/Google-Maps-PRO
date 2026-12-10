@@ -241,7 +241,7 @@ def search_places(query: str) -> list[dict]:
         return []
 
 
-RAIN_MAX_WALK_M = 400  # rain mode: also ask OneMap for routes that barely walk
+RAIN_MAX_WALK_TIERS = (400, 150)  # rain mode: also ask for routes that barely walk
 
 
 def _transit_signature(itin: dict) -> tuple:
@@ -281,10 +281,10 @@ def _routes_uncached(start_ll, end_ll, date_str, time_str, arrive_by, rain=False
         return data.get("plan", {}).get("itineraries", [])
 
     batches, errors = [], []
-    with ThreadPoolExecutor(max_workers=5) as pool:
+    with ThreadPoolExecutor(max_workers=8) as pool:
         jobs = [pool.submit(query, m) for m in ("TRANSIT", "RAIL", "BUS")]
         if rain:  # tight walk limit forces OneMap to stay on the train/bus longer
-            jobs += [pool.submit(query, m, RAIN_MAX_WALK_M) for m in ("TRANSIT", "RAIL")]
+            jobs += [pool.submit(query, m, w) for w in RAIN_MAX_WALK_TIERS for m in ("TRANSIT", "RAIL")]
         for f in jobs:
             try:
                 batches.append(f.result())

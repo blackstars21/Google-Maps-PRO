@@ -558,6 +558,16 @@ def results_view() -> None:
                         st.query_params["r"] = str(idx)
                         st.rerun()
 
+    if c["rain_mode"]:
+        exposed = next(p["exposed_walk"] for _, _, idx, p, _, _ in ranked if idx == sel)
+        if exposed >= 5:
+            st.caption(
+                f"☂ {exposed} min of this route is walked outdoors. If you know a covered or underground link, "
+                "mark that walk as sheltered under Tweak."
+            )
+        else:
+            st.caption(f"☂ Mostly covered: {exposed} min outdoors.")
+
     # ---- MRT disruption alerts relevant to this route ----
     with alerts_box:
         rail_lines = {line_code(lg["route"]) for lg in legs if lg["mode"] in RAIL and lg.get("route")}

@@ -227,4 +227,4 @@ def test_rain_mode_adds_low_walk_queries(monkeypatch):
     fake = use(monkeypatch, FakeHTTP(get=lambda *a, **k: Resp(200, {"plan": {"itineraries": []}})))
     clients.fetch_routes("1.3,103.8", "1.3,103.9", datetime.now(SGT), False, rain=True)
     walks = [kw["params"]["maxWalkDistance"] for _, kw in fake.gets if "params" in kw]
-    assert walks.count("400") == 2 and len(walks) == 5
+    assert walks.count("400") == 2 and walks.count("150") == 2 and len(walks) == 7
