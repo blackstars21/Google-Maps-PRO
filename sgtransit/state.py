@@ -219,9 +219,10 @@ def run_search(start_ll, end_ll, oname, dname, *, fresh=False):
     note = None
     try:
         with st.spinner("Finding routes & syncing live buses…"):
-            itins = clients.fetch_routes(start_ll, end_ll, ref, arrive_by, fresh=fresh)
+            rain = bool(ss.get("rain_mode"))
+            itins = clients.fetch_routes(start_ll, end_ll, ref, arrive_by, fresh=fresh, rain=rain)
             if not itins and arrive_by:
-                itins = clients.fetch_routes(start_ll, end_ll, ref, False, fresh=fresh)
+                itins = clients.fetch_routes(start_ll, end_ll, ref, False, fresh=fresh, rain=rain)
                 note = "OneMap had no arrive-by results, so these are depart-at routes re-timed for your target."
     except clients.OneMapAuthError as e:
         return False, f"OneMap login problem: {e}"

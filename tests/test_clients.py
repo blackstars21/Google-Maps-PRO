@@ -199,3 +199,32 @@ def test_coordinate_search_needs_no_network(monkeypatch):
     res = clients.search_places("1.3521, 103.8198")
     assert res[0]["SOURCE"] == "GPS" and not fake.gets
     assert clients.search_places("") == []
+
+
+def ride(frm, to):
+    return {
+        "mode": "SUBWAY",
+        "routeShortName": "DT",
+        "from": {"name": frm},
+        "to": {"name": to},
+    }
+
+
+def test_same_line_different_exit_station_is_not_deduplicated(monkeypatch):
+    """Regression: 'DTL to Jalan Besar + walk' used to hide 'DTL all the way to Rochor'."""
+    walky = {"legs": [ride("Upper Changi", "Jalan Besar"), {"mode": "WALK"}]}
+    direct = {"legs": [ride("Upper Changi", "Rochor")]}
+
+    def get(url, params=None, **kw):
+        return Resp(200, {"plan": {"itineraries": [walky] if params["mode"] == "TRANSIT" else [direct]}})
+
+    use(monkeypatch, FakeHTTP(get=get))
+    got = clients.fetch_routes("1.3,103.8", "1.3,103.9", datetime.now(SGT), False)
+    assert len(got) == 2
+
+
+def test_rain_mode_adds_low_walk_queries(monkeypatch):
+    fake = use(monkeypatch, FakeHTTP(get=lambda *a, **k: Resp(200, {"plan": {"itineraries": []}})))
+    clients.fetch_routes("1.3,103.8", "1.3,103.9", datetime.now(SGT), False, rain=True)
+    walks = [kw["params"]["maxWalkDistance"] for _, kw in fake.gets if "params" in kw]
+    assert walks.count("400") == 2 and len(walks) == 5

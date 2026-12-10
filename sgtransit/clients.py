@@ -241,8 +241,30 @@ def search_places(query: str) -> list[dict]:
         return []
 
 
-def _routes_uncached(start_ll, end_ll, date_str, time_str, arrive_by):
-    def query(pt_mode):
+RAIN_MAX_WALK_M = 400  # rain mode: also ask OneMap for routes that barely walk
+
+
+def _transit_signature(itin: dict) -> tuple:
+    """Identity of an itinerary for de-duplication. Includes where each ride starts
+    and ends: 'DTL to Jalan Besar + walk' and 'DTL all the way to Rochor' share the
+    same line but are different journeys (walks themselves are ignored)."""
+    sig = []
+    for lg in itin.get("legs", []):
+        if str(lg.get("mode", "")).upper() == "WALK":
+            continue
+        sig.append(
+            (
+                lg.get("mode"),
+                lg.get("routeShortName") or lg.get("route") or "",
+                str((lg.get("from") or {}).get("name", "")).lower(),
+                str((lg.get("to") or {}).get("name", "")).lower(),
+            )
+        )
+    return tuple(sig)
+
+
+def _routes_uncached(start_ll, end_ll, date_str, time_str, arrive_by, rain=False):
+    def query(pt_mode, max_walk=MAX_WALK_M):
         params = {
             "start": start_ll,
             "end": end_ll,
@@ -250,7 +272,7 @@ def _routes_uncached(start_ll, end_ll, date_str, time_str, arrive_by):
             "date": date_str,
             "time": time_str,
             "mode": pt_mode,
-            "maxWalkDistance": str(MAX_WALK_M),
+            "maxWalkDistance": str(max_walk),
             "numItineraries": "3",
         }
         if arrive_by:
@@ -259,8 +281,11 @@ def _routes_uncached(start_ll, end_ll, date_str, time_str, arrive_by):
         return data.get("plan", {}).get("itineraries", [])
 
     batches, errors = [], []
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        for f in [pool.submit(query, m) for m in ("TRANSIT", "RAIL", "BUS")]:
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        jobs = [pool.submit(query, m) for m in ("TRANSIT", "RAIL", "BUS")]
+        if rain:  # tight walk limit forces OneMap to stay on the train/bus longer
+            jobs += [pool.submit(query, m, RAIN_MAX_WALK_M) for m in ("TRANSIT", "RAIL")]
+        for f in jobs:
             try:
                 batches.append(f.result())
             except Exception as e:  # noqa: BLE001
@@ -271,27 +296,27 @@ def _routes_uncached(start_ll, end_ll, date_str, time_str, arrive_by):
     combined, seen = [], set()
     for itins in batches:
         for itin in itins:
-            sig = tuple(
-                (lg.get("mode"), lg.get("routeShortName") or lg.get("route") or "")
-                for lg in itin.get("legs", [])
-                if str(lg.get("mode", "")).upper() != "WALK"
-            )
+            sig = _transit_signature(itin)
             if sig not in seen:
                 seen.add(sig)
                 combined.append(itin)
     return combined
 
 
-def fetch_routes(start_ll, end_ll, ref_dt: datetime, arrive_by: bool, *, fresh: bool = False):
+def fetch_routes(start_ll, end_ll, ref_dt: datetime, arrive_by: bool, *, fresh: bool = False, rain: bool = False):
     """Raw OneMap itineraries (3 queries in parallel, de-duplicated)."""
     date_str, time_str = ref_dt.strftime("%m-%d-%Y"), ref_dt.strftime("%H:%M:00")
     if demo_mode():
         return demo.routes(start_ll, end_ll, ref_dt, arrive_by)
-    key = (start_ll, end_ll, date_str, time_str, arrive_by)
+    key = (start_ll, end_ll, date_str, time_str, arrive_by, rain)
     if fresh:
         _routes_cache.clear(key)
     val, _ = _routes_cache.call(
-        key, lambda: _routes_uncached(start_ll, end_ll, date_str, time_str, arrive_by), ttl=120, stale_ttl=0, neg_ttl=5
+        key,
+        lambda: _routes_uncached(start_ll, end_ll, date_str, time_str, arrive_by, rain),
+        ttl=120,
+        stale_ttl=0,
+        neg_ttl=5,
     )
     return val
 
