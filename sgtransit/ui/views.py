@@ -97,6 +97,29 @@ def place_field(side: str, label: str, placeholder: str, color: str):
 TRANSFER_PREFS = {"none": "No preference", "mrt_mrt": "MRT ↔ MRT", "mrt_bus": "MRT ↔ bus"}
 
 
+def via_field():
+    """Optional 'go via' place (e.g. a station). Returns the chosen match or None."""
+    with st.expander("Go via a station (optional)", icon=":material/alt_route:"):
+        st.text_input(
+            "Via",
+            key="via_text",
+            placeholder="e.g. Farrer Park MRT",
+            label_visibility="collapsed",
+            help="Forces the route through this place: from -> via, then via -> to.",
+        )
+        q = (ss.get("via_text") or "").strip()
+        if not q:
+            return None
+        matches = find_places("via", q)
+        if not matches:
+            st.caption("No matches for the via place.")
+            return None
+        if len(matches) == 1:
+            st.caption(f"📍 {md_escape(place_label(matches[0]))}")
+            return matches[0]
+        return st.selectbox("Via match", matches, format_func=place_label, label_visibility="collapsed")
+
+
 def search_panel() -> None:
     quick = {f"★ {n}": item for n, item in favourites().items()}
     for r in ss.recents:
@@ -108,6 +131,7 @@ def search_panel() -> None:
     with st.container(border=True):
         o_choice = place_field("origin", "From", "Place, postal code or lat,lon", "#16A34A")
         d_choice = place_field("dest", "To", "Place, postal code or lat,lon", "#DC2626")
+        v_choice = via_field()
         st.segmented_control(
             "When",
             list(MODE_LABELS.values()),
@@ -145,7 +169,7 @@ def search_panel() -> None:
         if s_ll == e_ll:
             st.warning("Start and destination are the same place.")
             return
-        ok, msg = run_search(s_ll, e_ll, o_choice["SEARCHVAL"], d_choice["SEARCHVAL"])
+        ok, msg = run_search(s_ll, e_ll, o_choice["SEARCHVAL"], d_choice["SEARCHVAL"], via=v_choice)
         if ok:
             flash("info", msg)
             st.rerun()

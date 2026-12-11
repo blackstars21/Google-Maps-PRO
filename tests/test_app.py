@@ -31,7 +31,7 @@ def labels(at):
 def test_home_screen_renders_without_errors():
     at = fresh()
     assert not at.exception
-    assert [t.key for t in at.text_input] == ["origin_text", "dest_text"]
+    assert [t.key for t in at.text_input] == ["origin_text", "dest_text", "via_text"]
     assert any("Home" in lb and "Work" in lb for lb in labels(at))  # one-tap quick trips
 
 
@@ -145,3 +145,42 @@ def test_rain_mode_toggle_shows_outdoor_minutes():
     at.toggle(key="rain_mode").set_value(True).run()
     assert not at.exception
     assert any("outdoors" in b.label for b in at.button)
+
+
+def _walk(dist, frm, to):
+    return {"mode": "WALK", "dist_m": dist, "from_name": frm, "to_name": to, "duration": 2, "wait": 0}
+
+
+def test_via_joins_legs_and_drops_station_stubs():
+    from sgtransit import state
+
+    a = [
+        _walk(300, "Origin", "Upper Changi MRT"),
+        {**_walk(0, "x", "Farrer Park MRT"), "mode": "SUBWAY"},
+        _walk(60, "Farrer Park MRT", "Farrer Park MRT"),
+    ]
+    b = [_walk(80, "Origin", "Farrer Park MRT"), _walk(400, "Origin", "City Square Mall")]
+    legs = state._join_legs(a, b, "Farrer Park MRT")
+    assert [lg["mode"] for lg in legs] == ["WALK", "SUBWAY", "WALK"]  # both stubs gone
+    assert legs[-1]["to_name"] == "City Square Mall"
+    assert legs[-1]["from_name"] == "Farrer Park MRT"  # 'Origin' replaced by the via station
+
+
+def test_via_options_chain_two_searches(monkeypatch):
+    from datetime import datetime
+
+    from sgtransit import clients, state
+    from sgtransit.config import SGT
+
+    seen = []
+
+    def fake(start, end, ref, arrive_by, **kw):
+        seen.append((start, end))
+        mode = "SUBWAY" if end == "9,9" else "BUS"
+        return [{"legs": [{"mode": mode, "duration": 600, "from": {"name": "A"}, "to": {"name": "B"}}]}]
+
+    monkeypatch.setattr(clients, "fetch_routes", fake)
+    via = {"LATITUDE": "9", "LONGITUDE": "9", "SEARCHVAL": "Farrer Park MRT"}
+    out = state._via_options("1,1", "2,2", "City Square Mall", via, datetime(2026, 1, 1, 8, tzinfo=SGT), False, False)
+    assert seen == [("1,1", "9,9"), ("9,9", "2,2")]
+    assert [lg["mode"] for lg in out[0]["legs"]] == ["SUBWAY", "BUS"]

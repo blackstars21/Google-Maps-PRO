@@ -32,7 +32,7 @@ MAX_NAME_LEN = 90
 
 # Widget keys that must survive while their widget is hidden (Streamlit otherwise
 # deletes a widget's state on any run where it isn't rendered).
-KEEP_ALIVE = ["time_mode", "trip_time", "origin_text", "dest_text", "show_map", *DEFAULTS]
+KEEP_ALIVE = ["time_mode", "trip_time", "origin_text", "dest_text", "via_text", "show_map", *DEFAULTS]
 
 
 # ----------------------------------------------------------------- basic state
@@ -48,6 +48,7 @@ def init_state(qp) -> datetime:
     init("trip_time", parse_hhmm(qp.get("t")) or time(boot.hour, boot.minute))
     init("origin_text", (qp.get("fn", "") or "")[:MAX_NAME_LEN])
     init("dest_text", (qp.get("tn", "") or "")[:MAX_NAME_LEN])
+    init("via_text", "")
     for k, v in {
         "origin_pick": None,
         "dest_pick": None,
@@ -209,7 +210,58 @@ def _remember(name, ll):
     return item
 
 
-def run_search(start_ll, end_ll, oname, dname, *, fresh=False):
+STUB_WALK_M = 150  # walks this short at the via point are just stepping through the station
+
+
+def _join_legs(a: list[dict], b: list[dict], via_name: str) -> list[dict]:
+    a, b = [dict(x) for x in a], [dict(x) for x in b]
+    if a and a[-1]["mode"] == "WALK" and a[-1].get("dist_m", 0) <= STUB_WALK_M and len(a) > 1:
+        a.pop()
+    if b and b[0]["mode"] == "WALK" and b[0].get("dist_m", 0) <= STUB_WALK_M and len(b) > 1:
+        b.pop(0)
+    if b and b[0]["from_name"] == "Origin":
+        b[0]["from_name"] = a[-1]["to_name"] if a else via_name
+    return a + b
+
+
+def _via_options(start_ll, end_ll, dname, via, ref, fresh, rain) -> list[dict]:
+    """Routes that go through a chosen place: origin -> via, then via -> destination.
+    Lets you insist on e.g. 'ride the DTL then the NEL to Farrer Park' (a covered
+    link to the mall) when OneMap's own ranking never offers it."""
+    via_ll, via_name = f"{via['LATITUDE']},{via['LONGITUDE']}", via["SEARCHVAL"]
+    first = [
+        o
+        for o in (
+            parse_itinerary(it, via_name)
+            for it in clients.fetch_routes(start_ll, via_ll, ref, False, fresh=fresh, rain=rain)
+        )
+        if o["legs"]
+    ][:3]
+    out = []
+    for fo in first:
+        mins = sum(lg["duration"] + lg.get("wait", 0) for lg in fo["legs"])
+        ref2 = ref + timedelta(minutes=mins)
+        second = [
+            o
+            for o in (
+                parse_itinerary(it, dname)
+                for it in clients.fetch_routes(via_ll, end_ll, ref2, False, fresh=fresh, rain=rain)
+            )
+            if o["legs"]
+        ][:2]
+        for so in second:
+            fares = [float(x) for x in (fo.get("fare"), so.get("fare")) if x]
+            out.append(
+                {
+                    "legs": _join_legs(fo["legs"], so["legs"], via_name),
+                    "fare": f"{sum(fares):.2f}" if fares else None,
+                    "walk_m": fo.get("walk_m", 0) + so.get("walk_m", 0),
+                }
+            )
+    return out
+
+
+def run_search(start_ll, end_ll, oname, dname, *, fresh=False, via=None):
     """Fetch + parse + rank routes and publish them to session state.
     Returns (ok, message)."""
     now = now_sgt()
@@ -217,11 +269,15 @@ def run_search(start_ll, end_ll, oname, dname, *, fresh=False):
     ref = current_ref_dt(now)
     arrive_by = mode == "arr"
     note = None
+    rain = bool(ss.get("rain_mode"))
     try:
         with st.spinner("Finding routes & syncing live buses…"):
-            rain = bool(ss.get("rain_mode"))
-            itins = clients.fetch_routes(start_ll, end_ll, ref, arrive_by, fresh=fresh, rain=rain)
-            if not itins and arrive_by:
+            if via:
+                options = _via_options(start_ll, end_ll, dname, via, ref, fresh, rain)
+                itins = options
+            else:
+                itins = clients.fetch_routes(start_ll, end_ll, ref, arrive_by, fresh=fresh, rain=rain)
+            if not via and not itins and arrive_by:
                 itins = clients.fetch_routes(start_ll, end_ll, ref, False, fresh=fresh, rain=rain)
                 note = "OneMap had no arrive-by results, so these are depart-at routes re-timed for your target."
     except clients.OneMapAuthError as e:
@@ -233,7 +289,8 @@ def run_search(start_ll, end_ll, oname, dname, *, fresh=False):
 
     from .config import MAX_CANDIDATES
 
-    options = [o for o in (parse_itinerary(it, dname) for it in itins) if o["legs"]]
+    if not via:
+        options = [o for o in (parse_itinerary(it, dname) for it in itins) if o["legs"]]
     if not options:
         return False, "Routes came back empty."
     c = cfg()
@@ -255,6 +312,7 @@ def run_search(start_ll, end_ll, oname, dname, *, fresh=False):
         "dest_name": dname,
         "start_ll": start_ll,
         "end_ll": end_ll,
+        "via_name": via["SEARCHVAL"] if via else "",
         "options": options,
     }
     ss.selected = 0
