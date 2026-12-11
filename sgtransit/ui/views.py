@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 import streamlit as st
 
 from .. import clients
-from ..config import AUTO_REFRESH_SECONDS
+from ..config import AUTO_REFRESH_SECONDS, MAX_OPTIONS
 from ..engine import (
     is_internal_rail_walk,
     is_sheltered_walk,
@@ -540,10 +540,14 @@ def results_view() -> None:
         score, n_tr = route_score(p, opt_legs, c)
         ranked.append((score, p["total"], idx, p, n_tr, opt_legs))
     ranked.sort(key=lambda x: (x[0], x[1]))
+    # Show the best few, but never hide the route the user has open.
+    shown = ranked[:MAX_OPTIONS]
+    if all(r[2] != sel for r in shown):
+        shown[-1] = next(r for r in ranked if r[2] == sel)
 
     with cards_box:
-        cols = st.columns(len(ranked))
-        for rank, (_, total, idx, p, n_tr, opt_legs) in enumerate(ranked):
+        cols = st.columns(len(shown))
+        for rank, (_, total, idx, p, n_tr, opt_legs) in enumerate(shown):
             chain = (
                 " ".join(f"{MODE_STYLE[lg['mode']]['icon']} {lg['route']}" for lg in opt_legs if lg["mode"] in TRANSIT)
                 or "🚶 Walk"

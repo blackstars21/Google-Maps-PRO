@@ -231,7 +231,7 @@ def run_search(start_ll, end_ll, oname, dname, *, fresh=False):
     if not itins:
         return False, "No public-transport routes found between these points."
 
-    from .config import MAX_OPTIONS
+    from .config import MAX_CANDIDATES
 
     options = [o for o in (parse_itinerary(it, dname) for it in itins) if o["legs"]]
     if not options:
@@ -246,7 +246,7 @@ def run_search(start_ll, end_ll, oname, dname, *, fresh=False):
         return route_score(p, o["legs"], c)[0], p["total"]
 
     options.sort(key=_key)
-    options = options[:MAX_OPTIONS]
+    options = options[:MAX_CANDIDATES]
 
     sid = uuid.uuid4().hex[:12]
     ss.trip = {

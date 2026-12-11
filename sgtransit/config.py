@@ -14,7 +14,8 @@ LIVE_WINDOW = timedelta(minutes=45)  # live LTA data is only meaningful near "no
 AUTO_REFRESH_SECONDS = 30
 SNAPSHOT_DIR = os.path.join(tempfile.gettempdir(), "sg_transit")
 SNAPSHOT_MAX_AGE = timedelta(hours=12)
-MAX_OPTIONS = 3
+MAX_OPTIONS = 3  # route cards shown
+MAX_CANDIDATES = 8  # routes kept so changing a setting can bring a dropped route back
 MAX_WALK_M = 2500
 TRANSFER_PREF_MAX_MIN = 7.5  # a preferred transfer type can outweigh at most 7 min of extra travel
 RAIN_WALK_WEIGHT = 3.0  # extra ranking cost per minute walked outdoors in rain mode
