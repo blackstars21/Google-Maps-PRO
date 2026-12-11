@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from .config import LIVE_WINDOW, RAIN_WALK_WEIGHT
+from .config import LIVE_WINDOW, RAIN_WALK_WEIGHT, TRANSFER_PREF_MAX_MIN
 from .stations import (
     MODE_STYLE,
     RAIL,
@@ -70,6 +70,28 @@ def weighted_transfers(legs):
         return 0.0, 0
     c_eff = sum(1.25 if lg["mode"] == "BUS" else 1.0 for lg in transit[1:])
     return c_eff, len(transit) - 1
+
+
+def transfer_kinds(legs) -> list[str]:
+    """Kind of each change between consecutive transit legs: 'rail' (MRT/LRT to
+    MRT/LRT), 'mixed' (MRT <-> bus) or 'bus' (bus to bus)."""
+    transit = [lg for lg in legs if lg["mode"] in TRANSIT]
+    kinds = []
+    for a, b in zip(transit, transit[1:], strict=False):
+        rails = (a["mode"] in RAIL) + (b["mode"] in RAIL)
+        kinds.append({2: "rail", 1: "mixed", 0: "bus"}[rails])
+    return kinds
+
+
+def transfer_pref_penalty(legs, pref) -> float:
+    """Ranking penalty (minutes) for the share of changes that are of the
+    disliked type. Scales with the share, so between two routes with the same
+    number of changes it can swing the ranking by < 7.5 min and never more."""
+    disliked = {"mrt_mrt": "mixed", "mrt_bus": "rail"}.get(pref)
+    kinds = transfer_kinds(legs)
+    if not disliked or not kinds:
+        return 0.0
+    return TRANSFER_PREF_MAX_MIN * kinds.count(disliked) / len(kinds)
 
 
 def select_bus_window(arrivals, reach_dt):
@@ -349,6 +371,7 @@ def plan_trip(legs, cfg, ref_dt, mode, now, cal=None, lookup=None):
 def route_score(plan, legs, cfg):
     c_eff, n_tr = weighted_transfers(legs)
     penalty = cfg["hassle_weight"] * (1.5 * c_eff * c_eff + 1.5 * c_eff)
+    penalty += transfer_pref_penalty(legs, cfg.get("transfer_pref"))
     if cfg.get("rain_mode"):
         penalty += RAIN_WALK_WEIGHT * plan.get("exposed_walk", 0)
     return plan["total"] + penalty, n_tr

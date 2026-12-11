@@ -16,6 +16,7 @@ SNAPSHOT_DIR = os.path.join(tempfile.gettempdir(), "sg_transit")
 SNAPSHOT_MAX_AGE = timedelta(hours=12)
 MAX_OPTIONS = 3
 MAX_WALK_M = 2500
+TRANSFER_PREF_MAX_MIN = 7.5  # a preferred transfer type can outweigh at most 7 min of extra travel
 RAIN_WALK_WEIGHT = 3.0  # extra ranking cost per minute walked outdoors in rain mode
 
 # Singapore bounding box (lat_min, lat_max, lon_min, lon_max). Used to reject
@@ -33,6 +34,7 @@ DEFAULTS = {
     "use_station_buffers": True,
     "extra_buffer": 0,  # personal safety buffer, minutes
     "hassle_weight": 1.0,  # ranking only; never added to displayed times
+    "transfer_pref": "none",  # ranking only: "none" | "mrt_mrt" | "mrt_bus"
     "rain_mode": False,  # rank routes by minutes spent walking in the open
 }
 

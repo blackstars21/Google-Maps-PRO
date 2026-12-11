@@ -10,6 +10,7 @@ from sgtransit.engine import (
     route_score,
     select_bus_window,
     simulate,
+    transfer_kinds,
     weighted_transfers,
 )
 
@@ -248,3 +249,31 @@ def test_rain_mode_prefers_less_walking_route():
     s = lambda legs, c: route_score(simulate(legs, NOW, c, live=False), legs, c)[0]  # noqa: E731
     assert s(long_walk, CFG) < s(short_walk, CFG)  # dry: faster wins
     assert s(short_walk, rain) < s(long_walk, rain)  # rain: less walking wins
+
+
+def _two_leg(second_mode):
+    return [leg("SUBWAY", route="EW", duration=10), leg(second_mode, route="X", duration=10)]
+
+
+def test_transfer_kinds():
+    assert transfer_kinds(_two_leg("SUBWAY")) == ["rail"]
+    assert transfer_kinds(_two_leg("BUS")) == ["mixed"]
+    assert transfer_kinds([leg("BUS"), leg("BUS")]) == ["bus"]
+
+
+def _score(legs, pref, extra=0):
+    p = {"total": 30 + extra}  # fixed time, so only the change-type preference differs
+    return route_score(p, legs, {**CFG, "transfer_pref": pref, "hassle_weight": 0.0})[0]
+
+
+def test_transfer_pref_breaks_ties_within_7_minutes_only():
+    mrt, mixed = _two_leg("SUBWAY"), _two_leg("BUS")
+    assert _score(mrt, "none") == _score(mixed, "none")  # no preference: equal
+    # prefer MRT<->MRT: the mixed route loses a tie, and loses even if 7 min faster ...
+    assert _score(mrt, "mrt_mrt") < _score(mixed, "mrt_mrt")
+    assert _score(mrt, "mrt_mrt", extra=7) < _score(mixed, "mrt_mrt")
+    # ... but not if the MRT route is 8 min slower
+    assert _score(mrt, "mrt_mrt", extra=8) > _score(mixed, "mrt_mrt")
+    # vice versa
+    assert _score(mixed, "mrt_bus") < _score(mrt, "mrt_bus")
+    assert _score(mixed, "mrt_bus", extra=8) > _score(mrt, "mrt_bus")

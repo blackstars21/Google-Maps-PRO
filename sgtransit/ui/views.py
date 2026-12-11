@@ -94,6 +94,9 @@ def place_field(side: str, label: str, placeholder: str, color: str):
     return st.selectbox(f"{label} match", matches, format_func=place_label, label_visibility="collapsed")
 
 
+TRANSFER_PREFS = {"none": "No preference", "mrt_mrt": "MRT ↔ MRT", "mrt_bus": "MRT ↔ bus"}
+
+
 def search_panel() -> None:
     quick = {f"★ {n}": item for n, item in favourites().items()}
     for r in ss.recents:
@@ -457,6 +460,14 @@ def _toolbar(legs, rv):
             st.slider("Walking pace (1.2× = faster)", 0.70, 1.50, step=0.05, key="walk_speed")
             st.toggle("Add MRT entry, exit & interchange time", key="use_station_buffers")
             st.number_input("Extra safety buffer (min)", 0, 30, step=1, key="extra_buffer")
+            st.selectbox(
+                "Preferred change type",
+                list(TRANSFER_PREFS),
+                format_func=TRANSFER_PREFS.get,
+                key="transfer_pref",
+                help="Between routes with the same number of changes, favour this kind - as long as it costs "
+                "no more than 7 min extra. Only affects ranking.",
+            )
             st.slider(
                 "Transfer hassle (0 = fastest only)",
                 0.0,
