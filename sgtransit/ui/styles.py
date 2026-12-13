@@ -162,5 +162,14 @@ details.stops li .tnum{ opacity:.75; min-width:3.1em; }
 .cmp-lbl{ flex:0 0 3.4rem; font-size:.7rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .cmp-track{ flex:1; min-width:0; }
 .cmp-min{ flex:0 0 2.6rem; text-align:right; font-size:.72rem; font-weight:700; }
+.bx{ position:relative; height:62px; margin:4px 22px 8px; }
+.bx-line{ position:absolute; left:0; right:0; top:27px; height:3px; border-radius:2px; background:var(--line-2); }
+.bx-pt{ position:absolute; top:16px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:3px; }
+.bx-pt i{ width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-style:normal; }
+.bx-pt b{ font-size:.66rem; font-weight:700; white-space:nowrap; opacity:.85; }
+.bx-bus i{ background:var(--warn); color:#fff; border:2px solid var(--bg-solid,#fff); }
+.bx-likely i{ box-shadow:0 0 0 3px rgba(217,119,6,.3); }
+.bx-you i{ background:var(--accent); width:12px; height:12px; margin:5px 0; border-radius:3px; transform:rotate(45deg); }
+.bx-you b{ color:var(--accent); opacity:1; position:absolute; bottom:calc(100% - 2px); left:50%; transform:translateX(-50%); }
 </style>
 """

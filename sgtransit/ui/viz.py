@@ -72,3 +72,30 @@ def bar_segments(blocks: list[dict]) -> list[dict]:
             }
         )
     return out
+
+
+def axis_positions(
+    minutes: list[float], lo: float | None = None, hi: float | None = None, gap: float = 12.0
+) -> list[float]:
+    """Place points (e.g. bus arrival minutes) on a 0-100 axis, keeping at least
+    `gap` percent between neighbours so markers never overlap. Order is kept;
+    the result is nudged right then re-centred if it runs off the end."""
+    if not minutes:
+        return []
+    lo = min(minutes) if lo is None else lo
+    hi = max(minutes) if hi is None else hi
+    span = (hi - lo) or 1.0
+    order = sorted(range(len(minutes)), key=lambda i: minutes[i])
+    pos = {i: 100.0 * (minutes[i] - lo) / span for i in order}
+    prev = None
+    for i in order:
+        if prev is not None and pos[i] - pos[prev] < gap:
+            pos[i] = pos[prev] + gap
+        prev = i
+    over = pos[order[-1]] - 100.0
+    if over > 0:  # shift the cluster back left, then clamp the head at 0
+        for i in order:
+            pos[i] = max(0.0, pos[i] - over)
+        for a, b in zip(order, order[1:], strict=False):
+            pos[b] = max(pos[b], pos[a] + gap)
+    return [round(pos[i], 2) for i in range(len(minutes))]

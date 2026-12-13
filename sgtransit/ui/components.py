@@ -8,7 +8,7 @@ from datetime import timedelta
 from ..stations import LINE_NAMES, LOAD_LABELS, MODE_STYLE, RAIL, TRANSIT, clean_stop_name, line_code
 from ..util import esc, fmt_rel_mins, hm, minutes_between
 from .icons import MODE_ICON, icon
-from .viz import bar_segments
+from .viz import axis_positions, bar_segments
 
 
 def header_html(now, demo: bool) -> str:
@@ -234,6 +234,23 @@ def arrive_html(dest_name, arrive) -> str:
         f"<span>{icon('pin', 17)} Arrive at {esc(clean_stop_name(dest_name) or 'Destination')}</span>"
         f"<span class='tnum'>{hm(arrive)}</span></div></div></div>"
     )
+
+
+def bus_axis_html(reach, window, picked_eta=None) -> str:
+    """Buses on one time axis relative to when you reach the stop, so the gap
+    between 'catch this one' and 'wait for the next' is visible at a glance."""
+    offs = [minutes_between(reach, it["bus"]["eta"]) for it in window]
+    pos = axis_positions([0, *offs], gap=13.0)
+    out = [
+        f"<div class='bx-pt bx-you' style='left:{pos[0]}%'><i></i><b class='tnum'>You {hm(reach)}</b></div>",
+    ]
+    for it, p in zip(window, pos[1:], strict=True):
+        wb = it["bus"]
+        cls = "bx-pt bx-bus" + (" bx-likely" if it["is_likely"] else "")
+        out.append(
+            f"<div class='{cls}' style='left:{p}%'><i>{icon('bus', 10)}</i><b class='tnum'>{hm(wb['eta'])}</b></div>"
+        )
+    return f"<div class='bx' aria-hidden='true'><div class='bx-line'></div>{''.join(out)}</div>"
 
 
 def bus_card_html(item, wb, rel, info, is_pick, bus_picked) -> str:

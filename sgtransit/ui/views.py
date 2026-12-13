@@ -252,6 +252,7 @@ def bus_picker(b, leg) -> None:
         if bus.get("all_before"):
             st.caption(f"All live buses arrive before {hm(reach)}, so later ones are projected from the live headway.")
         window = bus["window"]
+        st.markdown(C.bus_axis_html(reach, window), unsafe_allow_html=True)
         cols = st.columns(len(window))
         for w_i, item in enumerate(window):
             wb = item["bus"]
