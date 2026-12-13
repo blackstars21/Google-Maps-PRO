@@ -60,3 +60,13 @@ def test_cycle_minutes_monotonic():
     assert compute_cycle_minutes(0, 12, 2) == 1
     assert compute_cycle_minutes(2000, 12, 2) > compute_cycle_minutes(1000, 12, 2)
     assert compute_cycle_minutes(1000, 20, 2) < compute_cycle_minutes(1000, 8, 2)
+
+
+def test_redact_removes_configured_secrets(monkeypatch):
+    from sgtransit.util import redact
+
+    monkeypatch.setenv("LTA_ACCOUNT_KEY", "SUPERSECRETKEY123")
+    monkeypatch.setenv("ONEMAP_PASSWORD", "hunter2-pass")
+    out = redact("boom SUPERSECRETKEY123 and hunter2-pass " + "x" * 1000)
+    assert "SUPERSECRETKEY123" not in out and "hunter2-pass" not in out
+    assert len(out) <= 300

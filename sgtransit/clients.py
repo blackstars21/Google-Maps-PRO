@@ -22,7 +22,7 @@ from urllib3.util.retry import Retry
 from . import demo
 from .cache import TTLCache
 from .config import MAX_WALK_M, SGT, demo_mode, secret
-from .util import in_singapore, parse_coord
+from .util import in_singapore, parse_coord, redact
 
 ONEMAP = "https://www.onemap.gov.sg"
 LTA = "https://datamall2.mytransport.sg/ltaodataservice"
@@ -109,7 +109,7 @@ def check_onemap_auth() -> str | None:
         onemap_token()
         return None
     except Exception as e:  # noqa: BLE001
-        return f"OneMap authentication failed: {e}"
+        return f"OneMap authentication failed: {redact(e)}"
 
 
 def _onemap_get(path: str, params: dict, timeout: float):
@@ -370,8 +370,8 @@ def bus_stop(stop_code) -> tuple[dict | None, str | None]:
         _note_lta(True)
         return val, None
     except Exception as e:  # noqa: BLE001
-        _note_lta(False, str(e))
-        return None, f"LTA DataMall error: {e}"
+        _note_lta(False, redact(e))
+        return None, f"LTA DataMall error: {redact(e)}"
 
 
 def bus_service(stop_code, service_no) -> tuple[list[dict] | None, str | None]:

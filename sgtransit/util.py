@@ -6,7 +6,7 @@ import html
 import re
 from datetime import datetime, time, timedelta
 
-from .config import COORD_RE, SG_BBOX, SGT
+from .config import COORD_RE, SG_BBOX, SGT, secret
 
 
 def esc(x) -> str:
@@ -20,6 +20,27 @@ _MD_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+!|~<>$])")
 def md_escape(x) -> str:
     """Escape Markdown (and `$`, which Streamlit treats as LaTeX) in place names."""
     return _MD_SPECIAL.sub(r"\\\1", str(x))
+
+
+_SECRET_KEYS = ("ONEMAP_PASSWORD", "LTA_ACCOUNT_KEY", "ONEMAP_EMAIL")
+
+
+def redact(x, limit: int = 300) -> str:
+    """Text that is safe to show in the UI / logs: configured secrets removed, length capped."""
+    text = str(x)
+    for key in _SECRET_KEYS:
+        val = str(secret(key) or "")
+        if len(val) >= 4:
+            text = text.replace(val, "***")
+    try:  # a cached OneMap token is a credential too
+        from . import clients
+
+        tok = clients._tok.get("value")
+        if tok and len(str(tok)) >= 8:
+            text = text.replace(str(tok), "***")
+    except Exception:  # noqa: BLE001
+        pass
+    return text[:limit]
 
 
 def now_sgt() -> datetime:

@@ -23,7 +23,7 @@ from .config import (
 from .engine import plan_trip, route_score
 from .parsing import parse_itinerary
 from .stations import clean_stop_name
-from .util import now_sgt, parse_coord, parse_hhmm, resolve_ref_dt
+from .util import now_sgt, parse_coord, parse_hhmm, redact, resolve_ref_dt
 
 ss = st.session_state
 MODE_LABELS = {"now": "Now", "dep": "Leave at", "arr": "Arrive by"}
@@ -281,9 +281,9 @@ def run_search(start_ll, end_ll, oname, dname, *, fresh=False, via=None):
                 itins = clients.fetch_routes(start_ll, end_ll, ref, False, fresh=fresh, rain=rain)
                 note = "OneMap had no arrive-by results, so these are depart-at routes re-timed for your target."
     except clients.OneMapAuthError as e:
-        return False, f"OneMap login problem: {e}"
+        return False, f"OneMap login problem: {redact(e)}"
     except Exception as e:  # noqa: BLE001
-        return False, f"Routing service error: {e}"
+        return False, f"Routing service error: {redact(e)}"
     if not itins:
         return False, "No public-transport routes found between these points."
 
