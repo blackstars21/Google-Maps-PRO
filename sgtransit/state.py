@@ -23,7 +23,7 @@ from .config import (
 from .engine import plan_trip, route_score
 from .parsing import parse_itinerary
 from .stations import clean_stop_name
-from .util import now_sgt, parse_coord, parse_hhmm, resolve_ref_dt
+from .util import distance_m, now_sgt, parse_coord, parse_hhmm, redact, resolve_ref_dt
 
 ss = st.session_state
 MODE_LABELS = {"now": "Now", "dep": "Leave at", "arr": "Arrive by"}
@@ -124,7 +124,7 @@ def place_label(item) -> str:
 
 # ------------------------------------------------------------------- snapshots
 def _snapshot_path(sid):
-    if not sid or not SID_RE.match(str(sid)):
+    if not sid or not SID_RE.fullmatch(str(sid)):
         return None
     return os.path.join(SNAPSHOT_DIR, f"{sid}.json")
 
@@ -160,7 +160,7 @@ def save_snapshot() -> None:
     if ss.get("_snap_sig") == sig:
         return
     try:
-        os.makedirs(SNAPSHOT_DIR, exist_ok=True)
+        os.makedirs(SNAPSHOT_DIR, mode=0o700, exist_ok=True)
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             f.write(json.dumps({**data, "saved_at": now_sgt().isoformat()}, default=str))
@@ -170,29 +170,96 @@ def save_snapshot() -> None:
         pass
 
 
+SNAPSHOT_MAX_BYTES = 2_000_000
+# Sane bounds for restored settings (a corrupt/edited snapshot must not divide by zero).
+# They must match the widget ranges in ui/views.py (Streamlit raises if a value is outside them).
+_CFG_BOUNDS = {
+    "walk_speed": (0.7, 1.5),
+    "bike_speed": (8.0, 20.0),
+    "bike_lock_min": (0, 6),
+    "extra_buffer": (0, 30),
+    "hassle_weight": (0.0, 2.0),
+}
+_CFG_CHOICES = {"transfer_pref": {"none", "mrt_mrt", "mrt_bus"}}
+
+
+def _clean_cfg(raw) -> dict:
+    """Keep only known settings of the right type, clamped to sane ranges."""
+    out = {}
+    if not isinstance(raw, dict):
+        return out
+    for k, default in DEFAULTS.items():
+        if k not in raw:
+            continue
+        v = raw[k]
+        if isinstance(default, bool):
+            if isinstance(v, bool):
+                out[k] = v
+        elif isinstance(default, (int, float)):
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf"):
+                lo, hi = _CFG_BOUNDS.get(k, (0.0, 100.0))
+                v = min(max(v, lo), hi)
+                out[k] = int(v) if isinstance(default, int) else float(v)
+        elif isinstance(v, str) and v in _CFG_CHOICES.get(k, ()):
+            out[k] = v
+    return out
+
+
+def _valid_trip(t) -> bool:
+    try:
+        opts = t["options"]
+        return (
+            isinstance(opts, list)
+            and bool(opts)
+            and all(isinstance(o, dict) and isinstance(o["legs"], list) and o["legs"] for o in opts)
+            and isinstance(t["origin_name"], str)
+            and isinstance(t["dest_name"], str)
+        )
+    except (KeyError, TypeError):
+        return False
+
+
 def load_snapshot(sid):
     """Returns 'ok', 'stale' (data loaded but should re-plan) or None."""
     path = _snapshot_path(sid)
     if not path or not os.path.exists(path):
         return None
     try:
+        if os.path.getsize(path) > SNAPSHOT_MAX_BYTES:
+            return None
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
         age = now_sgt() - datetime.fromisoformat(data["saved_at"])
-        if age > SNAPSHOT_MAX_AGE:
+        if age > SNAPSHOT_MAX_AGE or not _valid_trip(data["trip"]):
             return None
-        ss.trip = data["trip"]
-        ss.selected = int(data.get("selected", 0))
-        ss.active_legs = data.get("active_legs") or copy.deepcopy(ss.trip["options"][0]["legs"])
-        ss.calibration = data.get("calibration")
-        ss.time_mode = data.get("time_mode", "Now")
+        trip = data["trip"]
+        # Validate everything first; touch session state only once it all checks out.
+        mode_label = data.get("time_mode")
+        mode_label = mode_label if mode_label in MODE_CODES else "Now"
+        n_opts = len(trip["options"])
+        selected = max(0, min(int(data.get("selected", 0)), n_opts - 1))
+        legs = data.get("active_legs")
+        if not (isinstance(legs, list) and legs and all(isinstance(x, dict) and "mode" in x for x in legs)):
+            legs = copy.deepcopy(trip["options"][selected]["legs"])
+        cal = data.get("calibration")
+        if cal is not None and not (isinstance(cal, dict) and {"leg_idx", "cal_dt", "rem_min"} <= cal.keys()):
+            cal = None
+        if cal is not None:
+            if not 0 <= int(cal["leg_idx"]) < len(legs):
+                cal = None
+            else:
+                datetime.fromisoformat(cal["cal_dt"])
+        trip_time = parse_hhmm(data.get("trip_time"))
+        clean = _clean_cfg(data.get("cfg"))
+
+        ss.trip, ss.selected, ss.active_legs, ss.calibration = trip, selected, legs, cal
+        ss.time_mode = mode_label
         ss._mode_last = ss.time_mode
-        if ss.time_mode != "Now":
-            ss.trip_time = parse_hhmm(data.get("trip_time")) or ss.trip_time
-        for k, v in (data.get("cfg") or {}).items():
-            if k in DEFAULTS:
-                ss[k] = v
-        ss.origin_text, ss.dest_text = ss.trip["origin_name"], ss.trip["dest_name"]
+        if ss.time_mode != "Now" and trip_time:
+            ss.trip_time = trip_time
+        for k, v in clean.items():
+            ss[k] = v
+        ss.origin_text, ss.dest_text = trip["origin_name"][:MAX_NAME_LEN], trip["dest_name"][:MAX_NAME_LEN]
         ss.route_ver += 1
         ss.search_open = False
         if ss.time_mode == "Now" and age > timedelta(minutes=20) and not ss.calibration:
@@ -264,6 +331,11 @@ def _via_options(start_ll, end_ll, dname, via, ref, fresh, rain) -> list[dict]:
 def run_search(start_ll, end_ll, oname, dname, *, fresh=False, via=None):
     """Fetch + parse + rank routes and publish them to session state.
     Returns (ok, message)."""
+    a, b = parse_coord(start_ll), parse_coord(end_ll)
+    if not a or not b:
+        return False, "Those points aren't in Singapore."
+    if distance_m(a, b) < 50:
+        return False, "Start and destination are the same place."
     now = now_sgt()
     mode = mode_code()
     ref = current_ref_dt(now)
@@ -281,9 +353,9 @@ def run_search(start_ll, end_ll, oname, dname, *, fresh=False, via=None):
                 itins = clients.fetch_routes(start_ll, end_ll, ref, False, fresh=fresh, rain=rain)
                 note = "OneMap had no arrive-by results, so these are depart-at routes re-timed for your target."
     except clients.OneMapAuthError as e:
-        return False, f"OneMap login problem: {e}"
+        return False, f"OneMap login problem: {redact(e)}"
     except Exception as e:  # noqa: BLE001
-        return False, f"Routing service error: {e}"
+        return False, f"Routing service error: {redact(e)}"
     if not itins:
         return False, "No public-transport routes found between these points."
 

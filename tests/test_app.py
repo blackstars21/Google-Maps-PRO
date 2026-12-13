@@ -191,3 +191,48 @@ def test_share_summary_is_shown_for_the_trip():
     next(b for b in at.button if "Home" in b.label and "Work" in b.label).click().run()
     assert not at.exception
     assert any(c.value.startswith("Home → Work\nLeave ") and " · arrive " in c.value for c in at.code)
+
+
+def _snapshot_for_trip():
+    import json
+
+    at = trip_at()
+    sid = at.session_state["trip"]["sid"]
+    path = os.path.join("/tmp/sg_transit_test", f"{sid}.json")
+    with open(path, encoding="utf-8") as f:
+        return sid, path, json.load(f)
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"cfg": {"walk_speed": 0, "bike_speed": "fast", "extra_buffer": 10**9, "rain_mode": "yes"}},
+        {"time_mode": "Bogus"},
+        {"selected": 10**6},
+        {"calibration": {"leg_idx": 99, "cal_dt": "nope", "rem_min": 3}},
+        {"active_legs": "garbage"},
+    ],
+)
+def test_corrupt_snapshot_never_crashes_the_app(patch):
+    import json
+
+    sid, path, data = _snapshot_for_trip()
+    data.update(patch)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    at = fresh(sid=sid)
+    assert not at.exception
+    assert at.session_state["walk_speed"] > 0
+    assert at.session_state["time_mode"] in ("Now", "Leave at", "Arrive by")
+
+
+@pytest.mark.parametrize("sid", ["../../etc/passwd", "abcdef12\n", "A" * 12, "a" * 500, ""])
+def test_hostile_sid_is_ignored(sid):
+    at = fresh(sid=sid, s="1.3526,103.9452", e="1.2840,103.8515")
+    assert not at.exception
+
+
+def test_same_origin_and_destination_via_url_shows_no_trip():
+    at = fresh(s="1.3526,103.9452", e="1.35262,103.94521", fn="A", tn="B")
+    assert not at.exception
+    assert at.session_state["trip"] is None

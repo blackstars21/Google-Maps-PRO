@@ -25,7 +25,7 @@ RAIN_WALK_WEIGHT = 3.0  # extra ranking cost per minute walked outdoors in rain 
 SG_BBOX = (1.15, 1.48, 103.6, 104.1)
 
 COORD_RE = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$")
-SID_RE = re.compile(r"^[a-f0-9]{8,32}$")
+SID_RE = re.compile(r"[a-f0-9]{8,32}")  # use fullmatch ($ would accept a trailing newline)
 
 # Sliders / toggles the user can tune. These live in session state under the same keys.
 DEFAULTS = {

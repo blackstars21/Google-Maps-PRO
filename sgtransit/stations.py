@@ -308,8 +308,18 @@ def clean_stop_name(raw_name) -> str:
     return " ".join(tokens)
 
 
+_CODE_SUFFIX = re.compile(r"\s*\([A-Za-z]{1,3}\d{1,3}[A-Za-z]?(?:\s*[/,]\s*[A-Za-z]{1,3}\d{1,3}[A-Za-z]?)*\)\s*$")
+
+
+def station_key(name) -> str:
+    """Lookup key for the buffer tables: lower-case, no trailing station codes like
+    '(EW1/DT32)', and a bare ' station' suffix folded into 'mrt'/'lrt'."""
+    key = _CODE_SUFFIX.sub("", str(name or "")).lower().strip()
+    return re.sub(r"\s+(mrt|lrt)\s+station$", r" \1", key)
+
+
 def lookup_station_buffer(cleaned_name: str, mode: str) -> int:
-    key = cleaned_name.lower().strip()
+    key = station_key(cleaned_name)
     if key in STATION_BUFFERS:
         return STATION_BUFFERS[key]
     return 1 if mode == "TRAM" or key.endswith(" lrt") else 2

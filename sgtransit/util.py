@@ -6,7 +6,7 @@ import html
 import re
 from datetime import datetime, time, timedelta
 
-from .config import COORD_RE, SG_BBOX, SGT
+from .config import COORD_RE, SG_BBOX, SGT, secret
 
 
 def esc(x) -> str:
@@ -22,8 +22,36 @@ def md_escape(x) -> str:
     return _MD_SPECIAL.sub(r"\\\1", str(x))
 
 
+_SECRET_KEYS = ("ONEMAP_PASSWORD", "LTA_ACCOUNT_KEY", "ONEMAP_EMAIL")
+
+
+def redact(x, limit: int = 300) -> str:
+    """Text that is safe to show in the UI / logs: configured secrets removed, length capped."""
+    text = str(x)
+    for key in _SECRET_KEYS:
+        val = str(secret(key) or "")
+        if len(val) >= 4:
+            text = text.replace(val, "***")
+    try:  # a cached OneMap token is a credential too
+        from . import clients
+
+        tok = clients._tok.get("value")
+        if tok and len(str(tok)) >= 8:
+            text = text.replace(str(tok), "***")
+    except Exception:  # noqa: BLE001
+        pass
+    return text[:limit]
+
+
 def now_sgt() -> datetime:
     return datetime.now(SGT)
+
+
+def parse_dt_sgt(s) -> datetime:
+    """ISO string -> aware datetime in Singapore time. A naive string is taken as
+    Singapore local time (never the server's zone, which on a cloud host is UTC)."""
+    dt = datetime.fromisoformat(str(s))
+    return dt.replace(tzinfo=SGT) if dt.tzinfo is None else dt.astimezone(SGT)
 
 
 def hm(dt: datetime) -> str:
@@ -74,6 +102,15 @@ def parse_coord(s) -> tuple[float, float] | None:
         return None
     lat, lon = float(m.group(1)), float(m.group(2))
     return (lat, lon) if in_singapore(lat, lon) else None
+
+
+def distance_m(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Great-circle distance in metres between two (lat, lon) points."""
+    from math import asin, cos, radians, sin, sqrt
+
+    (la1, lo1), (la2, lo2) = a, b
+    h = sin(radians(la2 - la1) / 2) ** 2 + cos(radians(la1)) * cos(radians(la2)) * sin(radians(lo2 - lo1) / 2) ** 2
+    return 2 * 6371000 * asin(sqrt(h))
 
 
 def hex_to_rgb(h: str) -> list[int]:

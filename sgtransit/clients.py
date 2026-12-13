@@ -21,8 +21,8 @@ from urllib3.util.retry import Retry
 
 from . import demo
 from .cache import TTLCache
-from .config import MAX_WALK_M, SGT, demo_mode, secret
-from .util import in_singapore, parse_coord
+from .config import MAX_WALK_M, demo_mode, secret
+from .util import in_singapore, parse_coord, parse_dt_sgt, redact
 
 ONEMAP = "https://www.onemap.gov.sg"
 LTA = "https://datamall2.mytransport.sg/ltaodataservice"
@@ -128,7 +128,7 @@ def check_onemap_auth() -> str | None:
         onemap_token()
         return None
     except Exception as e:  # noqa: BLE001
-        return f"OneMap authentication failed: {e}"
+        return f"OneMap authentication failed: {redact(e)}"
 
 
 def _onemap_get(path: str, params: dict, timeout: float):
@@ -155,8 +155,10 @@ def _search_places_uncached(q: str) -> list[dict]:
                 round(float(item["LATITUDE"]), 3),
                 round(float(item["LONGITUDE"]), 3),
             )
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, AttributeError, KeyError):
             return
+        if not in_singapore(float(item["LATITUDE"]), float(item["LONGITUDE"])):
+            return  # offshore / wrong-country geocoder hit: never offer it as a trip end
         if key not in seen:
             seen.add(key)
             results.append(item)
@@ -360,7 +362,7 @@ def _bus_stop_uncached(stop_code: str) -> dict[str, list[dict]]:
             if not eta_str:
                 continue
             try:
-                eta = datetime.fromisoformat(eta_str).astimezone(SGT)
+                eta = parse_dt_sgt(eta_str)
             except ValueError:
                 continue
             arrivals.append(
@@ -389,8 +391,8 @@ def bus_stop(stop_code) -> tuple[dict | None, str | None]:
         _note_lta(True)
         return val, None
     except Exception as e:  # noqa: BLE001
-        _note_lta(False, str(e))
-        return None, f"LTA DataMall error: {e}"
+        _note_lta(False, redact(e))
+        return None, f"LTA DataMall error: {redact(e)}"
 
 
 def bus_service(stop_code, service_no) -> tuple[list[dict] | None, str | None]:
