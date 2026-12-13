@@ -72,7 +72,15 @@ def hero_html(plan, mode, now, cal, fare, walk_m) -> str:
     total, extra = plan["total"], plan["worst_extra"]
     walk_txt = f"{walk_m:,} m" if walk_m else "—"
 
-    if mode == "arr" and not cal:
+    if mode == "arr" and not cal and (plan.get("late") or plan.get("passed")):
+        # The leave-by time is gone (or can't be met): `plan` is the leave-now plan; lead with that.
+        target = plan["target"]
+        late_by = max(0, minutes_between(target, plan["arrive"]))
+        kicker, big = "Earliest arrival", hm(plan["arrive"])
+        chip, chip_cls = (f"{late_by}m late", "bad") if late_by else ("In time", "ok")
+        meta = f"Leave now · {total} min door to door · target was {hm(target)}"
+        stats = _stat("Leave", "now", hm(plan["start"])) + _stat("Target", hm(target), "arrive by")
+    elif mode == "arr" and not cal:
         leave, target, arrive = plan["start"], plan["target"], plan["arrive"]
         until = minutes_between(now, leave)
         if plan.get("late"):
@@ -86,7 +94,7 @@ def hero_html(plan, mode, now, cal, fare, walk_m) -> str:
         early = minutes_between(arrive, target)
         kicker, big = "Leave by", hm(leave)
         meta = f"Arrive {hm(arrive)} · {total} min door to door" + (f" · {early}m spare" if early > 0 else "")
-        stats = _stat("Safe leave", hm(leave - timedelta(minutes=extra)), f"+{extra}m if you miss one") + _stat(
+        stats = _stat("Leave earlier", hm(leave - timedelta(minutes=extra)), f"+{extra}m cushion") + _stat(
             "Target", hm(target), "arrive by"
         )
     else:
@@ -101,7 +109,7 @@ def hero_html(plan, mode, now, cal, fare, walk_m) -> str:
         else:
             meta = f"Leave {hm(start)} · {fmt_rel_mins(until)}"
 
-        stats = _stat("If missed", hm(arrive + timedelta(minutes=extra)), f"+{extra}m") + _stat(
+        stats = _stat("If you miss it", hm(arrive + timedelta(minutes=extra)), f"+{extra}m") + _stat(
             "Total", f"{total}m", "door to door"
         )
     third = _stat("Walk", walk_txt, f"fare S${fare}" if fare else "")

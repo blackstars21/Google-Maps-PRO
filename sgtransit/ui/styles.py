@@ -61,8 +61,8 @@ div[data-testid="stVerticalBlockBorderWrapper"]{ border-radius:var(--r-xl) !impo
 
 .field-lbl{ display:flex; align-items:center; gap:8px; font-size:.68rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; opacity:.76; margin:4px 0 0; }
 .dot{ width:9px; height:9px; border-radius:50%; display:inline-block; }
-.now-chip{ display:flex; align-items:center; height:2.75rem; padding:0 12px; border-radius:12px;
-  background:rgba(22,163,74,.10); border:1px solid rgba(22,163,74,.30); color:var(--ok-t); font-size:.82rem; font-weight:700; }
+.now-chip{ display:flex; align-items:center; white-space:nowrap; height:2.75rem; padding:0 10px; border-radius:12px;
+  background:rgba(22,163,74,.10); border:1px solid rgba(22,163,74,.30); color:var(--ok-t); font-size:.78rem; font-weight:700; }
 .summary-bar{ background:var(--surface); border:1px solid var(--line); border-radius:var(--r-md); padding:7px 12px;
   display:flex; flex-direction:column; justify-content:center; gap:1px; min-height:2.75rem; min-width:0; }
 .summary-bar .route-txt{ font-size:.86rem; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:flex; align-items:center; gap:7px; min-width:0; }
