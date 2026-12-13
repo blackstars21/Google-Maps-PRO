@@ -277,3 +277,28 @@ def test_transfer_pref_breaks_ties_within_7_minutes_only():
     # vice versa
     assert _score(mixed, "mrt_bus") < _score(mrt, "mrt_bus")
     assert _score(mixed, "mrt_bus", extra=8) > _score(mrt, "mrt_bus")
+
+
+def test_rail_entry_buffer_is_absorbed_by_timetable_wait():
+    """OneMap's rail wait already includes time you'd spend walking to the platform."""
+
+    def trip(wait):
+        return [
+            leg("WALK", duration=4, to_name="Bugis MRT"),
+            leg(
+                "SUBWAY",
+                route="EW",
+                from_name="Bugis MRT",
+                to_name="Paya Lebar MRT",
+                duration=6,
+                wait=wait,
+                entry_buf=3,
+            ),
+        ]
+
+    cfg = {**CFG, "use_station_buffers": True}
+    # wait 5 >= buffer 3: arrival = walk 4 + 5 (3 buffer + 2 wait) + ride 6, not 4+3+5+6
+    assert simulate(trip(5), NOW, cfg, live=False)["total"] == 4 + 5 + 6
+    # wait 1 < buffer 3: the buffer dominates; never earlier than the buffer
+    assert simulate(trip(1), NOW, cfg, live=False)["total"] == 4 + 3 + 6
+    assert simulate(trip(5), NOW, cfg, live=False)["wait"] == 2
