@@ -68,8 +68,11 @@ def http() -> requests.Session:
             retry = Retry(
                 total=2,
                 backoff_factor=0.4,
-                status_forcelist=(502, 503, 504),
+                backoff_jitter=0.3,  # urllib3 >= 2.0; spreads parallel retries apart
+                status_forcelist=(429, 500, 502, 503, 504),
                 allowed_methods=frozenset({"GET"}),
+                respect_retry_after_header=True,
+                raise_on_status=False,  # hand the final response back to our own handling
             )
             s.mount("https://", HTTPAdapter(pool_connections=10, pool_maxsize=20, max_retries=retry))
             s.headers["User-Agent"] = "SGTransit/3.0 (personal journey planner)"
@@ -80,7 +83,23 @@ def http() -> requests.Session:
 # --------------------------------------------------------------------- OneMap
 _tok = {"value": None, "exp": 0.0}
 _tok_lock = threading.Lock()
-TOKEN_TTL = 20 * 3600  # OneMap tokens last ~3 days; refresh well before that
+TOKEN_TTL = 20 * 3600  # fallback when OneMap omits expiry_timestamp (tokens last ~3 days)
+TOKEN_SKEW = 3600  # refresh this long before the advertised expiry
+
+
+def _token_expiry(payload: dict) -> float:
+    """Local time at which to stop trusting the token. OneMap sends a unix
+    `expiry_timestamp` (sometimes as a string); fall back to a conservative TTL."""
+    now = _time.time()
+    try:
+        exp = float(payload.get("expiry_timestamp"))
+    except (TypeError, ValueError):
+        return now + TOKEN_TTL
+    if exp > 1e11:  # milliseconds
+        exp /= 1000
+    if exp <= now + 60:  # nonsense / already expired: don't trust it
+        return now + TOKEN_TTL
+    return exp - TOKEN_SKEW if exp - TOKEN_SKEW > now else now + (exp - now) / 2
 
 
 def onemap_token(force: bool = False) -> str:
@@ -99,7 +118,7 @@ def onemap_token(force: bool = False) -> str:
         tok = r.json().get("access_token")
         if not tok:
             raise OneMapAuthError("OneMap returned no access token.")
-        _tok.update(value=tok, exp=_time.time() + TOKEN_TTL)
+        _tok.update(value=tok, exp=_token_expiry(r.json()))
         return tok
 
 
