@@ -18,6 +18,7 @@ class TTLCache:
         self._ok: dict[Any, tuple[float, Any]] = {}
         self._fail: dict[Any, tuple[float, str]] = {}
         self._lock = threading.Lock()
+        self._flight: dict[Any, threading.Lock] = {}  # single-flight: one upstream call per key
         self._max = max_items
 
     def clear(self, key=None) -> None:
@@ -54,6 +55,19 @@ class TTLCache:
         * upstream fails, stale acceptable  → serve stale (age <= ttl + stale_ttl)
         * upstream fails, nothing to serve  → raise (and remember the failure)
         """
+        with self._lock:
+            flight = self._flight.setdefault(key, threading.Lock())
+        # Concurrent callers for the same key wait for the first one instead of all
+        # hitting the upstream (e.g. 8 simulated options sharing one bus stop).
+        with flight:
+            try:
+                return self._call(key, fn, ttl, stale_ttl, neg_ttl)
+            finally:
+                with self._lock:
+                    if len(self._flight) > self._max:
+                        self._flight.pop(key, None)
+
+    def _call(self, key, fn, ttl, stale_ttl, neg_ttl):
         now = time.time()
         with self._lock:
             ok = self._ok.get(key)
