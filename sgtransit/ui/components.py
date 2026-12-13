@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from ..stations import LINE_NAMES, LOAD_LABELS, MODE_STYLE, RAIL, TRANSIT, clean_stop_name, line_code
+from ..stations import LINE_NAMES, LOAD_LABELS, MODE_STYLE, RAIL, TRANSIT, badge_colors, clean_stop_name, line_code
 from ..util import esc, fmt_rel_mins, hm, minutes_between
 from .icons import MODE_ICON, icon
 
@@ -39,12 +39,13 @@ def mode_badge(b) -> str:
     if mode in RAIL:
         code = line_code(route)
         name = LINE_NAMES.get(code, MODE_STYLE[mode]["name"])
+        bg, fg = badge_colors(c)
         return (
-            f"<span class='line-badge' style='background:{c}'>{esc(code or MODE_STYLE[mode]['name'])}</span>"
+            f"<span class='line-badge' style='background:{bg};color:{fg}'>{esc(code or MODE_STYLE[mode]['name'])}</span>"
             f"<span class='line-name'>{esc(name)}</span>"
         )
     label = (route or "Bus") if mode == "BUS" else MODE_STYLE[dm]["name"]
-    return f"<span class='mode-badge' style='background:{c}1F;color:{c}'>{icon(MODE_ICON[dm], 14)}{esc(label)}</span>"
+    return f"<span class='mode-badge' style='--c:{c}'>{icon(MODE_ICON[dm], 14)}{esc(label)}</span>"
 
 
 def _bar_segments(plan) -> str:
