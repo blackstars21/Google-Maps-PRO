@@ -110,6 +110,16 @@ ruff check . && ruff format --check .
 
 CI (`.github/workflows/ci.yml`) runs the same on Python 3.11 and 3.13.
 
+### Visual QA
+
+```bash
+DEMO_MODE=1 streamlit run app.py --server.port 8501 &
+python scripts/visual_matrix.py            # 6 widths (320-1280) x light/dark x home/results -> ./visual-matrix/
+```
+
+It screenshots every combination and fails on horizontal overflow. Colour tokens are also checked against
+WCAG AA by `tests/test_contrast.py`.
+
 ## Keeping the app awake
 
 Streamlit Community Cloud hibernates idle apps after ~12 h and only a real browser WebSocket counts as traffic.
