@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import math
 from datetime import datetime, timedelta
 
 import streamlit as st
@@ -57,6 +56,7 @@ from ..util import (
     stretch,
 )
 from . import components as C
+from .viz import fit_zoom
 
 
 def flash(kind: str, msg: str | None) -> None:
@@ -253,6 +253,7 @@ def bus_picker(b, leg) -> None:
         if bus.get("all_before"):
             st.caption(f"All live buses arrive before {hm(reach)}, so later ones are projected from the live headway.")
         window = bus["window"]
+        st.markdown(C.bus_axis_html(reach, window), unsafe_allow_html=True)
         cols = st.columns(len(window))
         for w_i, item in enumerate(window):
             wb = item["bus"]
@@ -360,14 +361,21 @@ def render_map(plan, legs, trip) -> None:
         return
     lons = [p[0] for x in paths for p in x["path"]]
     lats = [p[1] for x in paths for p in x["path"]]
-    span = max(max(lons) - min(lons), max(lats) - min(lats), 0.004)
-    zoom = max(10.0, min(16.0, math.log2(360 / span) - 1.4))
+    zoom = fit_zoom(max(lons) - min(lons), max(lats) - min(lats))
     ends = []
     for ll, col, name in ((trip["start_ll"], [22, 163, 74], "Start"), (trip["end_ll"], [220, 38, 38], "Destination")):
         lat, lon = map(float, ll.split(","))
         ends.append({"position": [lon, lat], "color": col, "name": name})
     deck = pdk.Deck(
         layers=[
+            pdk.Layer(  # casing: keeps routes legible on any basemap, light or dark
+                "PathLayer",
+                data=paths,
+                get_path="path",
+                get_color=[24, 24, 27, 230] if _is_dark() else [255, 255, 255, 235],
+                width_min_pixels=9,
+                rounded=True,
+            ),
             pdk.Layer(
                 "PathLayer",
                 data=paths,
@@ -597,6 +605,21 @@ def results_view() -> None:
                         ss.calibration = None
                         st.query_params["r"] = str(idx)
                         st.rerun()
+
+    with cards_box:
+        st.markdown(
+            C.compare_html(
+                [
+                    (
+                        " ".join(lg["route"] for lg in opt_legs if lg["mode"] in TRANSIT) or "Walk",
+                        p,
+                        idx == sel,
+                    )
+                    for _, _, idx, p, _, opt_legs in shown
+                ]
+            ),
+            unsafe_allow_html=True,
+        )
 
     if c["rain_mode"]:
         exposed = next(p["exposed_walk"] for _, _, idx, p, _, _ in ranked if idx == sel)
