@@ -69,18 +69,19 @@ div[data-testid="stVerticalBlockBorderWrapper"]{ border-radius:var(--r-xl) !impo
 .hero{ background:linear-gradient(160deg,rgba(37,99,235,.20) 0%,rgba(37,99,235,.05) 70%); border:1.5px solid rgba(59,130,246,.5);
   border-radius:var(--r-xl); padding:16px 16px 14px; margin:10px 0 10px; box-shadow:0 10px 30px rgba(37,99,235,.14); }
 .hero-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
-.hero-kicker{ font-size:.7rem; text-transform:uppercase; letter-spacing:.09em; font-weight:800; opacity:.72; display:flex; align-items:center; gap:6px; }
-.hero-big{ font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:3rem; font-weight:700; letter-spacing:-.05em; line-height:1.05; margin-top:2px; }
+.hero-kicker{ font-size:.8rem; letter-spacing:.01em; font-weight:700; opacity:.72; display:flex; align-items:center; gap:6px; }
+.hero-big{ font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:3.3rem; font-weight:700; letter-spacing:-.06em; line-height:1; margin-top:4px; }
 .hero-chip{ display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; font-size:.82rem; font-weight:800;
   background:var(--accent); color:#fff; white-space:nowrap; box-shadow:0 4px 12px rgba(37,99,235,.35); }
 .hero-chip.ok{ background:var(--ok); box-shadow:0 4px 12px rgba(22,163,74,.3); }
 .hero-chip.bad{ background:var(--bad); box-shadow:0 4px 12px rgba(220,38,38,.3); }
 .hero-meta{ font-size:.86rem; font-weight:600; opacity:.88; margin:6px 0 12px; }
-.hero-stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
-.stat{ background:rgba(128,128,128,.10); border:1px solid var(--line); border-radius:var(--r-md); padding:8px 8px 7px; text-align:center; }
-.stat-lbl{ font-size:.63rem; text-transform:uppercase; letter-spacing:.06em; opacity:.7; font-weight:700; }
-.stat-val{ font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:1.05rem; font-weight:700; margin:2px 0 0; }
-.stat-sub{ font-size:.66rem; opacity:.72; font-weight:600; }
+.hero-stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin:4px 0 14px; }
+.stat{ background:none; border:0; border-left:1px solid var(--line-2); border-radius:0; padding:1px 0 1px 11px; text-align:left; min-width:0; }
+.stat:first-child{ border-left:0; padding-left:0; }
+.stat-lbl{ font-size:.72rem; opacity:.7; font-weight:600; }
+.stat-val{ font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:1.12rem; font-weight:700; margin:1px 0 0; white-space:nowrap; }
+.stat-sub{ font-size:.7rem; opacity:.72; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .prop-bar{ display:flex; height:26px; border-radius:9px; overflow:hidden; gap:2px; background:transparent; }
 .prop-bar.sm{ height:12px; border-radius:6px; }
 .prop-bar .seg{ min-width:0; display:flex; align-items:center; justify-content:center; gap:3px; color:#fff; font-size:.7rem; font-weight:800;
@@ -144,5 +145,13 @@ details.stops li .tnum{ opacity:.75; min-width:3.1em; }
 .empty-card{ text-align:center; padding:22px 12px 6px; opacity:.85; }
 .empty-card .ttl{ font-weight:800; font-size:1rem; margin-bottom:2px; }
 .empty-card .sub{ font-size:.82rem; opacity:.75; }
+/* Route option cards: left-aligned, the minutes are the headline */
+[class*="st-key-opt_"] button{ justify-content:flex-start !important; align-items:flex-start !important; text-align:left !important;
+  padding:9px 10px !important; height:100%; }
+[class*="st-key-opt_"] button > div, [class*="st-key-opt_"] button p{ text-align:left !important; width:100%; }
+[class*="st-key-opt_"] button p{ font-size:.74rem !important; font-weight:600 !important; opacity:.9; }
+[class*="st-key-opt_"] button p strong{ font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:1.32rem;
+  font-weight:700; letter-spacing:-.04em; opacity:1; line-height:1.15; }
+@media (prefers-color-scheme:dark){ .mode-badge{ filter:brightness(1.55) saturate(1.1); } }
 </style>
 """
