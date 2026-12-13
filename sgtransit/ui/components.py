@@ -144,7 +144,7 @@ def hero_html(plan, mode, now, cal, fare, walk_m) -> str:
         f"<div class='hero-meta'>{esc(meta)}</div>"
         f"<div class='hero-stats'>{stats}{third}</div>"
         f"{journey_bar_html(plan)}"
-        f"<div class='split-labels'><span>{left}</span><span>{esc(' · '.join(right))}</span></div></div>"
+        f"<div class='split-labels'><span>{left}</span><span>{' · '.join(right)}</span></div></div>"
     )
 
 
