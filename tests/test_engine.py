@@ -302,3 +302,11 @@ def test_rail_entry_buffer_is_absorbed_by_timetable_wait():
     # wait 1 < buffer 3: the buffer dominates; never earlier than the buffer
     assert simulate(trip(1), NOW, cfg, live=False)["total"] == 4 + 3 + 6
     assert simulate(trip(5), NOW, cfg, live=False)["wait"] == 2
+
+
+def test_naive_picked_eta_and_calibration_do_not_crash():
+    pick = BUS_TRIP[0:1] + [{**BUS_TRIP[1], "picked_eta": "2026-06-01T08:10:00"}] + BUS_TRIP[2:]
+    p = simulate(pick, NOW, CFG, live=False)
+    assert p["arrive"].tzinfo is not None
+    cal = {"leg_idx": 1, "cal_dt": "2026-06-01T08:02:00", "rem_min": 6, "stop_name": "X", "route": "1", "mode": "BUS"}
+    assert simulate(BUS_TRIP, None, CFG, live=True, cal=cal, lookup=fake_lookup([]))["start"].hour == 8

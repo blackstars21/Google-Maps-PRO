@@ -47,6 +47,13 @@ def now_sgt() -> datetime:
     return datetime.now(SGT)
 
 
+def parse_dt_sgt(s) -> datetime:
+    """ISO string -> aware datetime in Singapore time. A naive string is taken as
+    Singapore local time (never the server's zone, which on a cloud host is UTC)."""
+    dt = datetime.fromisoformat(str(s))
+    return dt.replace(tzinfo=SGT) if dt.tzinfo is None else dt.astimezone(SGT)
+
+
 def hm(dt: datetime) -> str:
     return dt.strftime("%H:%M")
 

@@ -21,8 +21,8 @@ from urllib3.util.retry import Retry
 
 from . import demo
 from .cache import TTLCache
-from .config import MAX_WALK_M, SGT, demo_mode, secret
-from .util import in_singapore, parse_coord, redact
+from .config import MAX_WALK_M, demo_mode, secret
+from .util import in_singapore, parse_coord, parse_dt_sgt, redact
 
 ONEMAP = "https://www.onemap.gov.sg"
 LTA = "https://datamall2.mytransport.sg/ltaodataservice"
@@ -341,7 +341,7 @@ def _bus_stop_uncached(stop_code: str) -> dict[str, list[dict]]:
             if not eta_str:
                 continue
             try:
-                eta = datetime.fromisoformat(eta_str).astimezone(SGT)
+                eta = parse_dt_sgt(eta_str)
             except ValueError:
                 continue
             arrivals.append(

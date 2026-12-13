@@ -7,7 +7,7 @@ Pure functions: network access is injected via `lookup(stop_code, service_no)
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from .config import LIVE_WINDOW, RAIN_WALK_WEIGHT, TRANSFER_PREF_MAX_MIN
 from .stations import (
@@ -17,7 +17,7 @@ from .stations import (
     TRANSIT,
     get_line_color,
 )
-from .util import compute_cycle_minutes, minutes_between
+from .util import compute_cycle_minutes, minutes_between, parse_dt_sgt
 
 
 def _default_lookup(stop_code, service_no):
@@ -144,7 +144,7 @@ def resolve_bus(leg, reach_dt, live, lookup=None):
 
     picked = leg.get("picked_eta")
     if picked:
-        eta = datetime.fromisoformat(picked)
+        eta = parse_dt_sgt(picked)
         if eta >= reach_dt - timedelta(minutes=1):
             nxt = next((w["bus"]["eta"] for w in window if w["bus"]["eta"] > eta + timedelta(minutes=1)), None)
             return max(0, minutes_between(reach_dt, eta)), {
@@ -183,7 +183,7 @@ def simulate(legs, start_dt, cfg, live, cal=None, lookup=None):
     start_idx = 0
     if cal:
         start_idx = cal["leg_idx"]
-        start_dt = datetime.fromisoformat(cal["cal_dt"])
+        start_dt = parse_dt_sgt(cal["cal_dt"])
 
     blocks = []
     state = {"cursor": start_dt}

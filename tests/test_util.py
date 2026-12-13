@@ -77,3 +77,12 @@ def test_distance_m():
 
     assert distance_m((1.3, 103.8), (1.3, 103.8)) == 0
     assert 110_000 < distance_m((1.0, 103.8), (2.0, 103.8)) < 112_000
+
+
+def test_parse_dt_sgt_treats_naive_as_singapore_time():
+    from sgtransit.util import parse_dt_sgt
+
+    naive = parse_dt_sgt("2026-06-01T08:00:00")
+    assert naive.utcoffset().total_seconds() == 8 * 3600 and naive.hour == 8
+    assert parse_dt_sgt("2026-06-01T00:00:00+00:00").hour == 8
+    assert parse_dt_sgt("2026-06-01T00:00:00Z").hour == 8
