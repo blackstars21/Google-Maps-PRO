@@ -136,8 +136,10 @@ def _search_places_uncached(q: str) -> list[dict]:
                 round(float(item["LATITUDE"]), 3),
                 round(float(item["LONGITUDE"]), 3),
             )
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, AttributeError, KeyError):
             return
+        if not in_singapore(float(item["LATITUDE"]), float(item["LONGITUDE"])):
+            return  # offshore / wrong-country geocoder hit: never offer it as a trip end
         if key not in seen:
             seen.add(key)
             results.append(item)
