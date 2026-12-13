@@ -101,9 +101,9 @@ div[data-testid="stVerticalBlockBorderWrapper"]{ border-radius:var(--r-xl) !impo
 /* Timeline */
 .tl-item{ display:flex; gap:12px; position:relative; }
 .tl-rail{ display:flex; flex-direction:column; align-items:center; width:18px; flex-shrink:0; }
-.tl-dot{ width:12px; height:12px; border-radius:50%; margin-top:15px; z-index:2; flex-shrink:0; }
+.tl-dot{ width:12px; height:12px; border-radius:50%; margin-top:19px; z-index:2; flex-shrink:0; }
 .tl-dot-sm{ width:7px; height:7px; border-radius:50%; margin-top:12px; opacity:.8; z-index:2; flex-shrink:0; }
-.tl-line{ width:3px; border-radius:3px; flex-grow:1; background:var(--line-2); margin-top:4px; margin-bottom:-14px; }
+.tl-line{ width:3px; border-radius:3px; flex-grow:1; background:var(--line-2); margin-top:3px; margin-bottom:-24px; }
 .tl-content{ flex-grow:1; padding-bottom:9px; min-width:0; }
 .leg-box{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:11px 13px; }
 .leg-header{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; }
