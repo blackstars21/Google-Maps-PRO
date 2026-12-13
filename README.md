@@ -19,10 +19,10 @@ arrivals** — and plans *backwards* from a deadline against the real buses.
 | | |
 |---|---|
 | **Three timing modes** | *Now* (live — the plan follows the clock), *Leave at*, *Arrive by* |
-| **Arrive-by that respects real buses** | Binary-searches the latest departure that still makes your target with live ETAs, and shows a "safe leave" time if you miss one |
+| **Arrive-by that respects real buses** | Binary-searches the latest departure that still makes your target with live ETAs, and shows a "leave earlier" time that covers a missed bus |
 | **Live LTA buses** | Earlier / Likely / Next buses around the moment *you* reach the stop, load & deck type, projected beyond LTA's 3-bus horizon from the observed headway |
 | **Station-aware MRT timing** | Entry/exit buffers by station depth tier, interchange times, internal-transfer walks folded into compact connectors |
-| **Rain mode** | Toggle to rank routes by minutes walked in the open; underground links, MRT interchanges and station/mall links count as dry (override per walk under Tweak) |
+| **Rain mode** | Toggle to rank routes by minutes walked in the open; underground links, MRT interchanges and station/mall links count as dry (override per walk under Edit legs) |
 | **Your pace** | Walking-speed multiplier, bike swap for any walking leg (speed + unlock/lock + traffic lights), per-leg overrides |
 | **"On board" sync** | Already on a bus/train? Pick your stop and the plan restarts from now |
 | **Disruption alerts** | LTA train-service alerts filtered to the lines in *your* route |
@@ -109,6 +109,16 @@ ruff check . && ruff format --check .
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same on Python 3.11 and 3.13.
+
+### Visual QA
+
+```bash
+DEMO_MODE=1 streamlit run app.py --server.port 8501 &
+python scripts/visual_matrix.py            # 6 widths (320-1280) x light/dark x home/results -> ./visual-matrix/
+```
+
+It screenshots every combination and fails on horizontal overflow. Colour tokens are also checked against
+WCAG AA by `tests/test_contrast.py`.
 
 ## Keeping the app awake
 

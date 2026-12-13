@@ -41,7 +41,7 @@ truth) was the best part of the code. The problems were around it.
 * **Mobile** — popover toolbar truncated to "O…" / "T…" at 420 px → 2×2 grid; summary bar and *Edit* button no longer
   collide; 44 px touch targets; columns stay side-by-side on phones.
 * **Empty state** — the first screen was just two text boxes. Favourites now yield one-tap quick trips.
-* **Information design** — tools ("On board / Bike / Pace / Tweak") moved *below* the timeline: glanceable answer first.
+* **Information design** — tools ("On board / Bike / Settings / Edit legs", formerly Pace / Tweak) moved *below* the timeline: glanceable answer first.
 * **Accessibility** — visible focus rings, `prefers-reduced-motion`, darker mode colours for better contrast (tuned by eye, not run through a checker), no information
   carried by colour alone (labels + icons).
 

@@ -357,14 +357,17 @@ def run_search(start_ll, end_ll, oname, dname, *, fresh=False, via=None):
     except Exception as e:  # noqa: BLE001
         return False, f"Routing service error: {redact(e)}"
     if not itins:
-        return False, "No public-transport routes found between these points."
+        return (
+            False,
+            "No public-transport route found between these two places. Check both spots, or try a different time.",
+        )
 
     from .config import MAX_CANDIDATES
 
     if not via:
         options = [o for o in (parse_itinerary(it, dname) for it in itins) if o["legs"]]
     if not options:
-        return False, "Routes came back empty."
+        return False, "Couldn't build a usable route for these places. Try nearby stations instead."
     c = cfg()
 
     # Warm live bus data for every candidate in parallel before ranking.

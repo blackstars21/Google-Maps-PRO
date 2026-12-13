@@ -270,20 +270,29 @@ MRT_LINE_COLORS = {
     "BP": "#748477",
     "SK": "#748477",
     "PG": "#748477",
+    # Jurong Region Line (teal; opens in stages from mid-2028). OneMap may name it JRL or use JS/JE/JW codes.
+    "JR": "#0099AA",
+    "JS": "#0099AA",
+    "JE": "#0099AA",
+    "JW": "#0099AA",
 }
 
 LINE_NAMES = {
     "NS": "North South Line",
     "EW": "East West Line",
-    "CG": "Changi Airport Line",
+    "CG": "East West Line (Changi Airport)",
     "NE": "North East Line",
     "CC": "Circle Line",
-    "CE": "Circle Line Ext.",
+    "CE": "Circle Line (Marina Bay)",
     "DT": "Downtown Line",
     "TE": "Thomson-East Coast Line",
     "BP": "Bukit Panjang LRT",
     "SK": "Sengkang LRT",
     "PG": "Punggol LRT",
+    "JR": "Jurong Region Line",
+    "JS": "Jurong Region Line",
+    "JE": "Jurong Region Line",
+    "JW": "Jurong Region Line",
 }
 
 LOAD_LABELS = {"SEA": "🟢 Seats", "SDA": "🟡 Standing", "LSD": "🔴 Crowded"}
@@ -332,3 +341,34 @@ def line_code(route_code) -> str:
 
 def get_line_color(route_code, default_color: str) -> str:
     return MRT_LINE_COLORS.get(line_code(route_code), default_color)
+
+
+def _rgb(hex_color: str) -> tuple[float, float, float]:
+    h = hex_color.lstrip("#")
+    return tuple(int(h[i : i + 2], 16) for i in (0, 2, 4))  # type: ignore[return-value]
+
+
+def contrast_ratio(fg: tuple, bg: tuple) -> float:
+    """WCAG 2.x contrast ratio between two RGB triples (0-255)."""
+
+    def lum(c):
+        r, g, b = (v / 255 for v in c)
+        r, g, b = (x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in (r, g, b))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    hi, lo = sorted((lum(fg), lum(bg)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def badge_colors(line_hex: str) -> tuple[str, str]:
+    """(background, text) for a line badge that meets WCAG AA (4.5:1).
+
+    White text on the official colour when that passes; otherwise the colour is
+    darkened by up to 15% (EW green, LRT grey); failing that, near-black text
+    (CC / CE orange)."""
+    base = _rgb(line_hex)
+    for k in range(0, 16):
+        bg = tuple(round(v * (1 - k / 100)) for v in base)
+        if contrast_ratio((255, 255, 255), bg) >= 4.5:
+            return "#{:02X}{:02X}{:02X}".format(*bg), "#FFFFFF"
+    return line_hex, "#111111"

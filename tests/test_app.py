@@ -236,3 +236,45 @@ def test_same_origin_and_destination_via_url_shows_no_trip():
     at = fresh(s="1.3526,103.9452", e="1.35262,103.94521", fn="A", tn="B")
     assert not at.exception
     assert at.session_state["trip"] is None
+
+
+def _hero_html(at):
+    return next(m.value for m in at.markdown if "class='hero'" in m.value)
+
+
+def test_arrive_by_leave_by_already_passed_leads_with_the_leave_now_outcome():
+    from datetime import timedelta
+
+    from sgtransit.util import now_sgt
+
+    soon = (now_sgt() + timedelta(minutes=8)).strftime("%H:%M")  # far less than the ~45 min trip
+    at = fresh(s="1.3526,103.9452", e="1.2840,103.8515", fn="Home", tn="Work", m="arr", t=soon)
+    assert not at.exception
+    html = _hero_html(at)
+    assert "Earliest arrival" in html and "m late" in html and "Time passed" not in html
+    assert any("any more" in w.value and "Leaving now" in w.value for w in at.warning)
+
+
+def test_arrive_by_with_time_to_spare_leads_with_leave_by():
+    from datetime import timedelta
+
+    from sgtransit.util import now_sgt
+
+    later = (now_sgt() + timedelta(minutes=150)).strftime("%H:%M")
+    at = fresh(s="1.3526,103.9452", e="1.2840,103.8515", fn="Home", tn="Work", m="arr", t=later)
+    assert not at.exception
+    html = _hero_html(at)
+    assert "Leave by" in html and "Leave earlier" in html
+
+
+def test_unknown_place_says_what_to_try_next():
+    at = fresh()
+    at.text_input(key="origin_text").set_value("zzzz").run()
+    assert not at.exception
+    assert any("Nothing found for" in c.value and "postal code" in c.value for c in at.caption)
+
+
+def test_toolbar_labels_describe_what_is_inside():
+    at = trip_at()
+    popovers = [p.proto.popover.label for p in at.get("popover")]
+    assert popovers == ["On board", "Bike", "Settings", "Edit legs"]

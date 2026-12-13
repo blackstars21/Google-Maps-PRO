@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from ..stations import LINE_NAMES, LOAD_LABELS, MODE_STYLE, RAIL, TRANSIT, clean_stop_name, line_code
+from ..stations import LINE_NAMES, LOAD_LABELS, MODE_STYLE, RAIL, TRANSIT, badge_colors, clean_stop_name, line_code
 from ..util import esc, fmt_rel_mins, hm, minutes_between
 from .icons import MODE_ICON, icon
 from .viz import axis_positions, bar_segments
@@ -13,14 +13,14 @@ from .viz import axis_positions, bar_segments
 
 def header_html(now, demo: bool) -> str:
     pill = (
-        "<div class='live-pill demo tnum'><span class='pulse-dot'></span>DEMO DATA</div>"
+        "<div class='live-pill demo tnum'><span class='pulse-dot' aria-hidden='true'></span>DEMO DATA</div>"
         if demo
-        else f"<div class='live-pill tnum'><span class='pulse-dot'></span>SGT {hm(now)}</div>"
+        else f"<div class='live-pill tnum'><span class='pulse-dot' aria-hidden='true'></span>SGT {hm(now)}</div>"
     )
     return (
         "<div class='nav-bar'><div class='brand-wrap'>"
         f"<div class='brand-icon'>{icon('train', 21)}</div><div>"
-        "<div class='brand-title'>SG Transit</div>"
+        "<div class='brand-title' role='heading' aria-level='1'>SG Transit</div>"
         "<div class='brand-sub'>Live buses · station-depth timing</div></div></div>"
         f"{pill}</div>"
     )
@@ -29,8 +29,8 @@ def header_html(now, demo: bool) -> str:
 def summary_html(origin, dest, when) -> str:
     return (
         "<div class='summary-bar'><span class='route-txt'>"
-        f"<span class='dot' style='background:#16A34A'></span>{esc(origin)}"
-        f"<span class='muted'>→</span><span class='dot' style='background:#DC2626'></span>{esc(dest)}"
+        f"<span class='dot' style='background:#16A34A' aria-hidden='true'></span>{esc(origin)}"
+        f"<span class='muted' aria-hidden='true'>→</span><span class='sr-only'> to </span><span class='dot' style='background:#DC2626' aria-hidden='true'></span>{esc(dest)}"
         f"</span><span class='when'>{esc(when)}</span></div>"
     )
 
@@ -40,12 +40,13 @@ def mode_badge(b) -> str:
     if mode in RAIL:
         code = line_code(route)
         name = LINE_NAMES.get(code, MODE_STYLE[mode]["name"])
+        bg, fg = badge_colors(c)
         return (
-            f"<span class='line-badge' style='background:{c}'>{esc(code or MODE_STYLE[mode]['name'])}</span>"
+            f"<span class='line-badge' style='background:{bg};color:{fg}'>{esc(code or MODE_STYLE[mode]['name'])}</span>"
             f"<span class='line-name'>{esc(name)}</span>"
         )
     label = (route or "Bus") if mode == "BUS" else MODE_STYLE[dm]["name"]
-    return f"<span class='mode-badge' style='background:{c}1F;color:{c}'>{icon(MODE_ICON[dm], 14)}{esc(label)}</span>"
+    return f"<span class='mode-badge' style='--c:{c}'>{icon(MODE_ICON[dm], 14)}{esc(label)}</span>"
 
 
 def _seg_label(s) -> str:
@@ -90,7 +91,15 @@ def hero_html(plan, mode, now, cal, fare, walk_m) -> str:
     total, extra = plan["total"], plan["worst_extra"]
     walk_txt = f"{walk_m:,} m" if walk_m else "—"
 
-    if mode == "arr" and not cal:
+    if mode == "arr" and not cal and (plan.get("late") or plan.get("passed")):
+        # The leave-by time is gone (or can't be met): `plan` is the leave-now plan; lead with that.
+        target = plan["target"]
+        late_by = max(0, minutes_between(target, plan["arrive"]))
+        kicker, big = "Earliest arrival", hm(plan["arrive"])
+        chip, chip_cls = (f"{late_by}m late", "bad") if late_by else ("In time", "ok")
+        meta = f"Leave now · {total} min door to door · target was {hm(target)}"
+        stats = _stat("Leave", "now", hm(plan["start"])) + _stat("Target", hm(target), "arrive by")
+    elif mode == "arr" and not cal:
         leave, target, arrive = plan["start"], plan["target"], plan["arrive"]
         until = minutes_between(now, leave)
         if plan.get("late"):
@@ -104,7 +113,7 @@ def hero_html(plan, mode, now, cal, fare, walk_m) -> str:
         early = minutes_between(arrive, target)
         kicker, big = "Leave by", hm(leave)
         meta = f"Arrive {hm(arrive)} · {total} min door to door" + (f" · {early}m spare" if early > 0 else "")
-        stats = _stat("Safe leave", hm(leave - timedelta(minutes=extra)), f"+{extra}m if you miss one") + _stat(
+        stats = _stat("Leave earlier", hm(leave - timedelta(minutes=extra)), f"+{extra}m cushion") + _stat(
             "Target", hm(target), "arrive by"
         )
     else:
@@ -119,7 +128,7 @@ def hero_html(plan, mode, now, cal, fare, walk_m) -> str:
         else:
             meta = f"Leave {hm(start)} · {fmt_rel_mins(until)}"
 
-        stats = _stat("If missed", hm(arrive + timedelta(minutes=extra)), f"+{extra}m") + _stat(
+        stats = _stat("Worst case", hm(arrive + timedelta(minutes=extra)), f"+{extra}m") + _stat(
             "Total", f"{total}m", "door to door"
         )
     third = _stat("Walk", walk_txt, f"fare S${fare}" if fare else "")
@@ -128,14 +137,14 @@ def hero_html(plan, mode, now, cal, fare, walk_m) -> str:
     if plan["buffer"]:
         right.append(f"{plan['buffer']}m buffer")
     return (
-        "<div class='hero'><div class='hero-top'><div>"
+        "<div class='hero' role='region' aria-label='Journey summary'><div class='hero-top'><div>"
         f"<div class='hero-kicker'>{icon('flag', 13)}{esc(kicker)}</div>"
         f"<div class='hero-big'>{esc(big)}</div></div>"
         f"<div class='hero-chip {chip_cls}'>{esc(chip)}</div></div>"
         f"<div class='hero-meta'>{esc(meta)}</div>"
         f"<div class='hero-stats'>{stats}{third}</div>"
         f"{journey_bar_html(plan)}"
-        f"<div class='split-labels'><span>{left}</span><span>{' · '.join(right)}</span></div></div>"
+        f"<div class='split-labels'><span>{left}</span><span>{esc(' · '.join(right))}</span></div></div>"
     )
 
 
