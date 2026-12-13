@@ -21,8 +21,8 @@ from urllib3.util.retry import Retry
 
 from . import demo
 from .cache import TTLCache
-from .config import MAX_WALK_M, SGT, demo_mode, secret
-from .util import in_singapore, parse_coord
+from .config import MAX_WALK_M, demo_mode, secret
+from .util import in_singapore, parse_coord, parse_dt_sgt, redact
 
 ONEMAP = "https://www.onemap.gov.sg"
 LTA = "https://datamall2.mytransport.sg/ltaodataservice"
@@ -68,8 +68,11 @@ def http() -> requests.Session:
             retry = Retry(
                 total=2,
                 backoff_factor=0.4,
-                status_forcelist=(502, 503, 504),
+                backoff_jitter=0.3,  # urllib3 >= 2.0; spreads parallel retries apart
+                status_forcelist=(429, 500, 502, 503, 504),
                 allowed_methods=frozenset({"GET"}),
+                respect_retry_after_header=True,
+                raise_on_status=False,  # hand the final response back to our own handling
             )
             s.mount("https://", HTTPAdapter(pool_connections=10, pool_maxsize=20, max_retries=retry))
             s.headers["User-Agent"] = "SGTransit/3.0 (personal journey planner)"
@@ -80,7 +83,23 @@ def http() -> requests.Session:
 # --------------------------------------------------------------------- OneMap
 _tok = {"value": None, "exp": 0.0}
 _tok_lock = threading.Lock()
-TOKEN_TTL = 20 * 3600  # OneMap tokens last ~3 days; refresh well before that
+TOKEN_TTL = 20 * 3600  # fallback when OneMap omits expiry_timestamp (tokens last ~3 days)
+TOKEN_SKEW = 3600  # refresh this long before the advertised expiry
+
+
+def _token_expiry(payload: dict) -> float:
+    """Local time at which to stop trusting the token. OneMap sends a unix
+    `expiry_timestamp` (sometimes as a string); fall back to a conservative TTL."""
+    now = _time.time()
+    try:
+        exp = float(payload.get("expiry_timestamp"))
+    except (TypeError, ValueError):
+        return now + TOKEN_TTL
+    if exp > 1e11:  # milliseconds
+        exp /= 1000
+    if exp <= now + 60:  # nonsense / already expired: don't trust it
+        return now + TOKEN_TTL
+    return exp - TOKEN_SKEW if exp - TOKEN_SKEW > now else now + (exp - now) / 2
 
 
 def onemap_token(force: bool = False) -> str:
@@ -99,7 +118,7 @@ def onemap_token(force: bool = False) -> str:
         tok = r.json().get("access_token")
         if not tok:
             raise OneMapAuthError("OneMap returned no access token.")
-        _tok.update(value=tok, exp=_time.time() + TOKEN_TTL)
+        _tok.update(value=tok, exp=_token_expiry(r.json()))
         return tok
 
 
@@ -109,7 +128,7 @@ def check_onemap_auth() -> str | None:
         onemap_token()
         return None
     except Exception as e:  # noqa: BLE001
-        return f"OneMap authentication failed: {e}"
+        return f"OneMap authentication failed: {redact(e)}"
 
 
 def _onemap_get(path: str, params: dict, timeout: float):
@@ -136,8 +155,10 @@ def _search_places_uncached(q: str) -> list[dict]:
                 round(float(item["LATITUDE"]), 3),
                 round(float(item["LONGITUDE"]), 3),
             )
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, AttributeError, KeyError):
             return
+        if not in_singapore(float(item["LATITUDE"]), float(item["LONGITUDE"])):
+            return  # offshore / wrong-country geocoder hit: never offer it as a trip end
         if key not in seen:
             seen.add(key)
             results.append(item)
@@ -341,7 +362,7 @@ def _bus_stop_uncached(stop_code: str) -> dict[str, list[dict]]:
             if not eta_str:
                 continue
             try:
-                eta = datetime.fromisoformat(eta_str).astimezone(SGT)
+                eta = parse_dt_sgt(eta_str)
             except ValueError:
                 continue
             arrivals.append(
@@ -370,8 +391,8 @@ def bus_stop(stop_code) -> tuple[dict | None, str | None]:
         _note_lta(True)
         return val, None
     except Exception as e:  # noqa: BLE001
-        _note_lta(False, str(e))
-        return None, f"LTA DataMall error: {e}"
+        _note_lta(False, redact(e))
+        return None, f"LTA DataMall error: {redact(e)}"
 
 
 def bus_service(stop_code, service_no) -> tuple[list[dict] | None, str | None]:

@@ -277,3 +277,50 @@ def test_transfer_pref_breaks_ties_within_7_minutes_only():
     # vice versa
     assert _score(mixed, "mrt_bus") < _score(mrt, "mrt_bus")
     assert _score(mixed, "mrt_bus", extra=8) > _score(mrt, "mrt_bus")
+
+
+def test_rail_entry_buffer_is_absorbed_by_timetable_wait():
+    """OneMap's rail wait already includes time you'd spend walking to the platform."""
+
+    def trip(wait):
+        return [
+            leg("WALK", duration=4, to_name="Bugis MRT"),
+            leg(
+                "SUBWAY",
+                route="EW",
+                from_name="Bugis MRT",
+                to_name="Paya Lebar MRT",
+                duration=6,
+                wait=wait,
+                entry_buf=3,
+            ),
+        ]
+
+    cfg = {**CFG, "use_station_buffers": True}
+    # wait 5 >= buffer 3: arrival = walk 4 + 5 (3 buffer + 2 wait) + ride 6, not 4+3+5+6
+    assert simulate(trip(5), NOW, cfg, live=False)["total"] == 4 + 5 + 6
+    # wait 1 < buffer 3: the buffer dominates; never earlier than the buffer
+    assert simulate(trip(1), NOW, cfg, live=False)["total"] == 4 + 3 + 6
+    assert simulate(trip(5), NOW, cfg, live=False)["wait"] == 2
+
+
+def test_naive_picked_eta_and_calibration_do_not_crash():
+    pick = BUS_TRIP[0:1] + [{**BUS_TRIP[1], "picked_eta": "2026-06-01T08:10:00"}] + BUS_TRIP[2:]
+    p = simulate(pick, NOW, CFG, live=False)
+    assert p["arrive"].tzinfo is not None
+    cal = {"leg_idx": 1, "cal_dt": "2026-06-01T08:02:00", "rem_min": 6, "stop_name": "X", "route": "1", "mode": "BUS"}
+    assert simulate(BUS_TRIP, None, CFG, live=True, cal=cal, lookup=fake_lookup([]))["start"].hour == 8
+
+
+def test_arrive_by_across_midnight_and_infeasible():
+    from sgtransit.util import parse_hhmm, resolve_ref_dt
+
+    now = datetime(2026, 6, 1, 23, 40, tzinfo=SGT)
+    ref = resolve_ref_dt(parse_hhmm("00:30"), now)
+    assert ref.date() > now.date()
+    lookup = fake_lookup(arrivals(12, 22, 32, now=now))
+    p = plan_trip(BUS_TRIP, CFG, ref, "arr", now, lookup=lookup)
+    assert p["arrive"] <= ref and not p["late"]
+    # a target nobody can make: flagged late, never an exception
+    tight = plan_trip(BUS_TRIP, CFG, now + timedelta(minutes=10), "arr", now, lookup=lookup)
+    assert tight["late"] and tight["arrive"] > now + timedelta(minutes=10)

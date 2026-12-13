@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import math
 from datetime import datetime, timedelta
 
 import streamlit as st
@@ -17,6 +16,7 @@ from ..engine import (
     route_score,
     simulate,
 )
+from ..extras import service_warnings, summary_text
 from ..state import (
     MODE_LABELS,
     cfg,
@@ -56,6 +56,7 @@ from ..util import (
     stretch,
 )
 from . import components as C
+from .viz import fit_zoom
 
 
 def flash(kind: str, msg: str | None) -> None:
@@ -66,7 +67,7 @@ def flash(kind: str, msg: str | None) -> None:
 # =============================================================== search screen
 def place_field(side: str, label: str, placeholder: str, color: str):
     st.markdown(
-        f"<div class='field-lbl'><span class='dot' style='background:{color}'></span>{esc(label)}</div>",
+        f"<div class='field-lbl'><span class='dot' style='background:{color}' aria-hidden='true'></span>{esc(label)}</div>",
         unsafe_allow_html=True,
     )
     st.text_input(label, key=f"{side}_text", placeholder=placeholder, label_visibility="collapsed")
@@ -86,7 +87,9 @@ def place_field(side: str, label: str, placeholder: str, color: str):
         return None
     matches = find_places(side, q)
     if not matches:
-        st.caption("No matches. Try a postal code, a landmark, or `lat,lon` (press Enter to search).")
+        st.caption(
+            f"Nothing found for “{md_escape(q)}”. Try the 6-digit postal code or a station name, e.g. “Bishan MRT”."
+        )
         return None
     if len(matches) == 1:
         st.caption(f"📍 {md_escape(place_label(matches[0]))}")
@@ -112,7 +115,7 @@ def via_field():
             return None
         matches = find_places("via", q)
         if not matches:
-            st.caption("No matches for the via place.")
+            st.caption(f"Nothing found for “{md_escape(q)}”. Try a station name, e.g. “Farrer Park MRT”.")
             return None
         if len(matches) == 1:
             st.caption(f"📍 {md_escape(place_label(matches[0]))}")
@@ -129,8 +132,8 @@ def search_panel() -> None:
     ss._quick_map = quick
 
     with st.container(border=True):
-        o_choice = place_field("origin", "From", "Place, postal code or lat,lon", "#16A34A")
-        d_choice = place_field("dest", "To", "Place, postal code or lat,lon", "#DC2626")
+        o_choice = place_field("origin", "From", "Station, place or postal code", "#16A34A")
+        d_choice = place_field("dest", "To", "Station, place or postal code", "#DC2626")
         v_choice = via_field()
         st.segmented_control(
             "When",
@@ -144,12 +147,12 @@ def search_panel() -> None:
             "☂ Rain mode",
             key="rain_mode",
             help="Ranks routes by time spent walking in the open. Underground links, MRT interchanges and "
-            "sheltered walks count as dry (mark any walk as sheltered under Tweak).",
+            "sheltered walks count as dry (mark any walk as sheltered under Edit legs).",
         )
         c1, c2, c3 = st.columns([2.1, 0.8, 2.3], vertical_alignment="center")
         with c1:
             if ss.time_mode == "Now":
-                st.markdown(f"<div class='now-chip tnum'>● Live · {hm(now_sgt())}</div>", unsafe_allow_html=True)
+                st.markdown(f"<div class='now-chip tnum'>● Live {hm(now_sgt())}</div>", unsafe_allow_html=True)
             else:
                 st.time_input("Time", key="trip_time", step=60, label_visibility="collapsed")
         with c2:
@@ -216,6 +219,11 @@ def summary_bar() -> None:
         if m == "now"
         else (f"Arrive by {ss.trip_time:%H:%M}" if m == "arr" else f"Leave {ss.trip_time:%H:%M}")
     )
+    st.markdown(
+        f"<div class='sr-only' role='status'>Routes from {esc(clean_stop_name(trip['origin_name']))} "
+        f"to {esc(clean_stop_name(trip['dest_name']))}: {len(trip['options'])} options. {esc(when)}.</div>",
+        unsafe_allow_html=True,
+    )
     c1, c2, c3 = st.columns([3.6, 0.9, 1.2], vertical_alignment="center")
     with c1:
         st.markdown(
@@ -252,6 +260,7 @@ def bus_picker(b, leg) -> None:
         if bus.get("all_before"):
             st.caption(f"All live buses arrive before {hm(reach)}, so later ones are projected from the live headway.")
         window = bus["window"]
+        st.markdown(C.bus_axis_html(reach, window), unsafe_allow_html=True)
         cols = st.columns(len(window))
         for w_i, item in enumerate(window):
             wb = item["bus"]
@@ -359,14 +368,21 @@ def render_map(plan, legs, trip) -> None:
         return
     lons = [p[0] for x in paths for p in x["path"]]
     lats = [p[1] for x in paths for p in x["path"]]
-    span = max(max(lons) - min(lons), max(lats) - min(lats), 0.004)
-    zoom = max(10.0, min(16.0, math.log2(360 / span) - 1.4))
+    zoom = fit_zoom(max(lons) - min(lons), max(lats) - min(lats))
     ends = []
     for ll, col, name in ((trip["start_ll"], [22, 163, 74], "Start"), (trip["end_ll"], [220, 38, 38], "Destination")):
         lat, lon = map(float, ll.split(","))
         ends.append({"position": [lon, lat], "color": col, "name": name})
     deck = pdk.Deck(
         layers=[
+            pdk.Layer(  # casing: keeps routes legible on any basemap, light or dark
+                "PathLayer",
+                data=paths,
+                get_path="path",
+                get_color=[24, 24, 27, 230] if _is_dark() else [255, 255, 255, 235],
+                width_min_pixels=9,
+                rounded=True,
+            ),
             pdk.Layer(
                 "PathLayer",
                 data=paths,
@@ -479,7 +495,7 @@ def _toolbar(legs, rv):
                 st.caption("No walking legs on this route.")
 
     with tb3:
-        with st.popover("Pace", icon=":material/tune:", **stretch(st.popover)):
+        with st.popover("Settings", icon=":material/tune:", **stretch(st.popover)):
             st.toggle("☂ Rain mode (avoid walking outdoors)", key="rain_mode")
             st.slider("Walking pace (1.2× = faster)", 0.70, 1.50, step=0.05, key="walk_speed")
             st.toggle("Add MRT entry, exit & interchange time", key="use_station_buffers")
@@ -502,7 +518,7 @@ def _toolbar(legs, rv):
             )
 
     with tb4:
-        with st.popover("Tweak", icon=":material/edit_note:", **stretch(st.popover)):
+        with st.popover("Edit legs", icon=":material/edit_note:", **stretch(st.popover)):
             st.caption("Override any leg (minutes).")
             for i, lg in enumerate(legs):
                 st.markdown(f"**{i + 1}. {MODE_STYLE[lg['mode']]['icon']} {md_escape(lg['title'])}**")
@@ -552,7 +568,7 @@ def results_view() -> None:
         clients.prefetch_bus_stops(lg["stop_code"] for o in options for lg in o["legs"] if lg["mode"] == "BUS")
 
     with tools_box:
-        st.markdown("<div class='sec-lbl'>Adjust this trip</div>", unsafe_allow_html=True)
+        st.markdown("<div class='sec-lbl' role='heading' aria-level='2'>Adjust this trip</div>", unsafe_allow_html=True)
         _toolbar(legs, rv)
     c = cfg()
 
@@ -576,7 +592,7 @@ def results_view() -> None:
                 " ".join(f"{MODE_STYLE[lg['mode']]['icon']} {lg['route']}" for lg in opt_legs if lg["mode"] in TRANSIT)
                 or "🚶 Walk"
             )
-            when = f"leave {hm(p['start'])}" if mode == "arr" else f"arr {hm(p['arrive'])}"
+            when = f"leave {hm(p['start'])}" if mode == "arr" else f"arrive {hm(p['arrive'])}"
             chg = "Direct" if n_tr == 0 else f"{n_tr} chg"
             fare = options[idx].get("fare")
             line3 = f"{chg} · S\\${fare}" if fare else chg
@@ -597,12 +613,27 @@ def results_view() -> None:
                         st.query_params["r"] = str(idx)
                         st.rerun()
 
+    with cards_box:
+        st.markdown(
+            C.compare_html(
+                [
+                    (
+                        " ".join(lg["route"] for lg in opt_legs if lg["mode"] in TRANSIT) or "Walk",
+                        p,
+                        idx == sel,
+                    )
+                    for _, _, idx, p, _, opt_legs in shown
+                ]
+            ),
+            unsafe_allow_html=True,
+        )
+
     if c["rain_mode"]:
         exposed = next(p["exposed_walk"] for _, _, idx, p, _, _ in ranked if idx == sel)
         if exposed >= 5:
             st.caption(
                 f"☂ {exposed} min of this route is walked outdoors. If you know a covered or underground link, "
-                "mark that walk as sheltered under Tweak."
+                "mark that walk as sheltered under Edit legs."
             )
         else:
             st.caption(f"☂ Mostly covered: {exposed} min outdoors.")
@@ -626,6 +657,10 @@ def results_view() -> None:
 
     plan = plan_trip(legs, c, ref, mode, now, cal)
     opt = options[sel]
+    # Arrive-by whose leave-by has already passed: show the "leave now" outcome instead.
+    if mode == "arr" and not cal and not plan.get("late") and plan["start"] < now - timedelta(minutes=1):
+        plan = simulate(legs, now.replace(second=0, microsecond=0), c, live=True)
+        plan.update(target=ref, passed=True)
 
     with main_box:
         # ---- Plan for the selected route ----
@@ -640,18 +675,13 @@ def results_view() -> None:
                 f"**{md_escape(cal['stop_name'])}** ({hm(datetime.fromisoformat(cal['cal_dt']))}){note}",
                 icon=":material/near_me:",
             )
-        elif mode == "arr":
-            if plan.get("late"):
-                st.warning(
-                    f"This route can't get you there by {hm(ref)}. The earliest arrival is {hm(plan['arrive'])}."
-                )
-            elif plan["start"] < now - timedelta(minutes=1):
-                alt = simulate(legs, now.replace(second=0, microsecond=0), c, live=True)
-                d = minutes_between(ref, alt["arrive"])
-                st.warning(
-                    f"The leave-by time has passed. If you leave now you'll arrive about **{hm(alt['arrive'])}** "
-                    + (f"({d}m late)." if d > 0 else "(still in time).")
-                )
+        elif mode == "arr" and (plan.get("late") or plan.get("passed")):
+            late_by = minutes_between(ref, plan["arrive"])
+            st.warning(
+                f"You can't arrive by {hm(ref)} any more. Leaving now gets you there at {hm(plan['arrive'])}"
+                + (f" ({late_by}m late)." if late_by > 0 else ", still in time.")
+                + " Try a later arrival time or a faster route."
+            )
 
         st.markdown(C.hero_html(plan, mode, now, cal, opt.get("fare"), opt.get("walk_m", 0)), unsafe_allow_html=True)
 
@@ -673,6 +703,9 @@ def results_view() -> None:
                     unsafe_allow_html=True,
                 )
 
+        for w in service_warnings(plan):
+            st.warning(md_escape(w), icon=":material/schedule:")
+
         sl = plan.get("slack")
         if sl and mode != "arr" and not cal and sl["mins"] >= 2:
             st.markdown(C.slack_html(sl), unsafe_allow_html=True)
@@ -692,6 +725,13 @@ def results_view() -> None:
     st.write("")
     if st.toggle("Show route map", key="show_map"):
         render_map(plan, legs, trip)
+
+    with st.expander("Share this trip", icon=":material/ios_share:"):
+        st.code(
+            summary_text(plan, legs, trip["origin_name"], trip["dest_name"], mode),
+            language=None,
+            wrap_lines=True,
+        )
 
     f1, f2 = st.columns(2)
     with f1:

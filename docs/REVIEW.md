@@ -41,7 +41,7 @@ truth) was the best part of the code. The problems were around it.
 * **Mobile** — popover toolbar truncated to "O…" / "T…" at 420 px → 2×2 grid; summary bar and *Edit* button no longer
   collide; 44 px touch targets; columns stay side-by-side on phones.
 * **Empty state** — the first screen was just two text boxes. Favourites now yield one-tap quick trips.
-* **Information design** — tools ("On board / Bike / Pace / Tweak") moved *below* the timeline: glanceable answer first.
+* **Information design** — tools ("On board / Bike / Settings / Edit legs", formerly Pace / Tweak) moved *below* the timeline: glanceable answer first.
 * **Accessibility** — visible focus rings, `prefers-reduced-motion`, darker mode colours for better contrast (tuned by eye, not run through a checker), no information
   carried by colour alone (labels + icons).
 
@@ -52,10 +52,8 @@ theme now actually follows the OS; the original's single `[theme]` would have pi
 
 ## Deliberately *not* changed (read these)
 
-1. **Rail wait model.** OneMap's rail `wait` is timetable idle time at the platform; the app *adds* an entry buffer
-   and then the full wait, so the buffer is partly double-counted (it should absorb the wait). Because it errs on the
-   conservative side (you won't miss a train) and trains are frequent, I left the semantics alone — but if "Wait for EW
-   +3m" feels pessimistic, this is why. Fix: `wait = max(0, wait − entry_buf)` for the first rail leg.
+1. **Rail wait model.** *(Resolved.)* OneMap's rail `wait` is platform idle time after you arrive, so the entry /
+   interchange buffer is now spent inside it: `wait = max(0, wait - buffer)`. Arrival never beats the timetable.
 2. **Station buffer tiers** are heuristics. Keep tuning them in `stations.py`.
 3. **Stub-walk skipping** (F2) now drops ≤120 m walks adjacent to a rail station on either side. If you ever see a
    genuinely needed 1-minute walk vanish, tighten the threshold in `parsing.py`.

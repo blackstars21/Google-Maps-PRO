@@ -60,3 +60,29 @@ def test_cycle_minutes_monotonic():
     assert compute_cycle_minutes(0, 12, 2) == 1
     assert compute_cycle_minutes(2000, 12, 2) > compute_cycle_minutes(1000, 12, 2)
     assert compute_cycle_minutes(1000, 20, 2) < compute_cycle_minutes(1000, 8, 2)
+
+
+def test_redact_removes_configured_secrets(monkeypatch):
+    from sgtransit.util import redact
+
+    monkeypatch.setenv("LTA_ACCOUNT_KEY", "SUPERSECRETKEY123")
+    monkeypatch.setenv("ONEMAP_PASSWORD", "hunter2-pass")
+    out = redact("boom SUPERSECRETKEY123 and hunter2-pass " + "x" * 1000)
+    assert "SUPERSECRETKEY123" not in out and "hunter2-pass" not in out
+    assert len(out) <= 300
+
+
+def test_distance_m():
+    from sgtransit.util import distance_m
+
+    assert distance_m((1.3, 103.8), (1.3, 103.8)) == 0
+    assert 110_000 < distance_m((1.0, 103.8), (2.0, 103.8)) < 112_000
+
+
+def test_parse_dt_sgt_treats_naive_as_singapore_time():
+    from sgtransit.util import parse_dt_sgt
+
+    naive = parse_dt_sgt("2026-06-01T08:00:00")
+    assert naive.utcoffset().total_seconds() == 8 * 3600 and naive.hour == 8
+    assert parse_dt_sgt("2026-06-01T00:00:00+00:00").hour == 8
+    assert parse_dt_sgt("2026-06-01T00:00:00Z").hour == 8

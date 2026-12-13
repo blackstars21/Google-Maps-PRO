@@ -228,3 +228,60 @@ def test_rain_mode_adds_low_walk_queries(monkeypatch):
     clients.fetch_routes("1.3,103.8", "1.3,103.9", datetime.now(SGT), False, rain=True)
     walks = [kw["params"]["maxWalkDistance"] for _, kw in fake.gets if "params" in kw]
     assert walks.count("400") == 2 and walks.count("150") == 2 and len(walks) == 7
+
+
+def test_token_expiry_uses_advertised_timestamp():
+    import time
+
+    now = time.time()
+    assert abs(clients._token_expiry({"expiry_timestamp": str(int(now + 3 * 86400))}) - (now + 3 * 86400 - 3600)) < 5
+    assert abs(clients._token_expiry({"expiry_timestamp": int((now + 86400) * 1000)}) - (now + 86400 - 3600)) < 5
+    assert abs(clients._token_expiry({}) - (now + clients.TOKEN_TTL)) < 5
+    assert abs(clients._token_expiry({"expiry_timestamp": "garbage"}) - (now + clients.TOKEN_TTL)) < 5
+    assert abs(clients._token_expiry({"expiry_timestamp": int(now - 5)}) - (now + clients.TOKEN_TTL)) < 5
+    short = clients._token_expiry({"expiry_timestamp": int(now + 1800)})  # inside the skew window
+    assert now < short < now + 1800
+
+
+def test_short_lived_token_is_renewed(monkeypatch):
+    import time
+
+    tokens = iter(["A", "B"])
+    resp = lambda *a, **k: Resp(200, {"access_token": next(tokens), "expiry_timestamp": int(time.time()) + 1800})  # noqa: E731
+    use(monkeypatch, FakeHTTP(post=resp))
+    assert clients.onemap_token() == "A"
+    clients._tok["exp"] = time.time() - 1
+    assert clients.onemap_token() == "B"
+
+
+def test_http_session_retries_429_with_jitter():
+    clients._session = None
+    adapter = clients.http().get_adapter("https://x")
+    r = adapter.max_retries
+    assert 429 in r.status_forcelist and r.respect_retry_after_header and r.backoff_jitter > 0
+    clients._session = None
+
+
+def test_search_drops_offshore_and_malformed_places(monkeypatch):
+    from sgtransit import clients
+
+    monkeypatch.setattr(
+        clients,
+        "_onemap_get",
+        lambda *a, **k: {
+            "results": [
+                {"SEARCHVAL": "London", "LATITUDE": "51.5", "LONGITUDE": "-0.12"},
+                {"SEARCHVAL": None, "LATITUDE": "1.3", "LONGITUDE": "103.8"},
+                {"SEARCHVAL": "Nan", "LATITUDE": "nan", "LONGITUDE": "103.8"},
+                {"SEARCHVAL": "Bugis", "LATITUDE": "1.30", "LONGITUDE": "103.85"},
+            ]
+        },
+    )
+
+    def no_net():
+        raise RuntimeError("no network in tests")
+
+    monkeypatch.setattr(clients, "http", no_net)  # keep the Photon/Nominatim fallbacks offline
+    got = clients._search_places_uncached("x")
+    assert [g["SEARCHVAL"] for g in got] == ["Bugis"]
+    assert all(g["SEARCHVAL"] not in ("London", "Nan") for g in got)

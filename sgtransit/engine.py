@@ -7,7 +7,7 @@ Pure functions: network access is injected via `lookup(stop_code, service_no)
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from .config import LIVE_WINDOW, RAIN_WALK_WEIGHT, TRANSFER_PREF_MAX_MIN
 from .stations import (
@@ -16,8 +16,9 @@ from .stations import (
     STATION_INTERCHANGE_BUFFERS,
     TRANSIT,
     get_line_color,
+    station_key,
 )
-from .util import compute_cycle_minutes, minutes_between
+from .util import compute_cycle_minutes, minutes_between, parse_dt_sgt
 
 
 def _default_lookup(stop_code, service_no):
@@ -33,7 +34,7 @@ def is_internal_rail_walk(legs, i) -> bool:
     prev_lg, cur, nxt = legs[i - 1], legs[i], legs[i + 1]
     if cur["mode"] != "WALK" or prev_lg["mode"] not in RAIL or nxt["mode"] not in RAIL:
         return False
-    same = prev_lg["to_name"].lower().strip() == nxt["from_name"].lower().strip()
+    same = station_key(prev_lg["to_name"]) == station_key(nxt["from_name"])
     return same or cur.get("dist_m", 0) <= 180
 
 
@@ -144,7 +145,7 @@ def resolve_bus(leg, reach_dt, live, lookup=None):
 
     picked = leg.get("picked_eta")
     if picked:
-        eta = datetime.fromisoformat(picked)
+        eta = parse_dt_sgt(picked)
         if eta >= reach_dt - timedelta(minutes=1):
             nxt = next((w["bus"]["eta"] for w in window if w["bus"]["eta"] > eta + timedelta(minutes=1)), None)
             return max(0, minutes_between(reach_dt, eta)), {
@@ -183,7 +184,7 @@ def simulate(legs, start_dt, cfg, live, cal=None, lookup=None):
     start_idx = 0
     if cal:
         start_idx = cal["leg_idx"]
-        start_dt = datetime.fromisoformat(cal["cal_dt"])
+        start_dt = parse_dt_sgt(cal["cal_dt"])
 
     blocks = []
     state = {"cursor": start_dt}
@@ -223,17 +224,20 @@ def simulate(legs, start_dt, cfg, live, cal=None, lookup=None):
             continue
 
         # Station entry or same-platform interchange
+        absorbed = 0  # buffer minutes that overlap OneMap's timetable slack
         if use_buf and mode in RAIL and not is_cal:
             if prev_lg is not None and prev_lg["mode"] in RAIL:
-                m = STATION_INTERCHANGE_BUFFERS.get(leg["from_name"].lower(), 3)
+                m = STATION_INTERCHANGE_BUFFERS.get(station_key(leg["from_name"]), 3)
                 if m > 0:
                     connector("transfer", f"Interchange at {leg['from_name']}", m, "#8B5CF6", "move")
                     move_total += m
+                    absorbed = m
             elif not (prev_lg is not None and is_internal_rail_walk(legs, i - 1)):
                 m = int(leg.get("entry_buf", 0))
                 if m > 0:
                     connector("down", f"Enter {leg['from_name']} → platform", m, "#64748B", "move")
                     move_total += m
+                    absorbed = m
 
         reach = state["cursor"]
         bus = None
@@ -250,7 +254,10 @@ def simulate(legs, start_dt, cfg, live, cal=None, lookup=None):
             if mode == "BUS":
                 wait, bus = resolve_bus(leg, reach, live, lookup)
             elif mode in RAIL:
-                wait = int(leg.get("wait", 0))
+                # OneMap's wait is idle time at the platform *after* you arrive; the
+                # street->platform / interchange buffer is spent inside that slack, so
+                # only the remainder is waiting. (Arrival never beats the timetable.)
+                wait = max(0, int(leg.get("wait", 0)) - absorbed)
             else:
                 wait = 0
 

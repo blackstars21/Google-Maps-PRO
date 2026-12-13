@@ -64,3 +64,23 @@ def test_recovers_after_negative_ttl():
     time.sleep(0.05)
     ok, _ = counter("back")
     assert c.call("k", ok, ttl=60, neg_ttl=0.02)[0] == "back"
+
+
+def test_concurrent_callers_share_one_upstream_call():
+    import threading
+    import time
+
+    from sgtransit.cache import TTLCache
+
+    c, calls = TTLCache(), []
+
+    def slow():
+        calls.append(1)
+        time.sleep(0.15)
+        return "v"
+
+    out = []
+    ts = [threading.Thread(target=lambda: out.append(c.call("k", slow, ttl=10)[0])) for _ in range(6)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert out == ["v"] * 6 and len(calls) == 1

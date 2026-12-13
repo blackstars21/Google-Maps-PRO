@@ -184,3 +184,97 @@ def test_via_options_chain_two_searches(monkeypatch):
     out = state._via_options("1,1", "2,2", "City Square Mall", via, datetime(2026, 1, 1, 8, tzinfo=SGT), False, False)
     assert seen == [("1,1", "9,9"), ("9,9", "2,2")]
     assert [lg["mode"] for lg in out[0]["legs"]] == ["SUBWAY", "BUS"]
+
+
+def test_share_summary_is_shown_for_the_trip():
+    at = fresh()
+    next(b for b in at.button if "Home" in b.label and "Work" in b.label).click().run()
+    assert not at.exception
+    assert any(c.value.startswith("Home → Work\nLeave ") and " · arrive " in c.value for c in at.code)
+
+
+def _snapshot_for_trip():
+    import json
+
+    at = trip_at()
+    sid = at.session_state["trip"]["sid"]
+    path = os.path.join("/tmp/sg_transit_test", f"{sid}.json")
+    with open(path, encoding="utf-8") as f:
+        return sid, path, json.load(f)
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"cfg": {"walk_speed": 0, "bike_speed": "fast", "extra_buffer": 10**9, "rain_mode": "yes"}},
+        {"time_mode": "Bogus"},
+        {"selected": 10**6},
+        {"calibration": {"leg_idx": 99, "cal_dt": "nope", "rem_min": 3}},
+        {"active_legs": "garbage"},
+    ],
+)
+def test_corrupt_snapshot_never_crashes_the_app(patch):
+    import json
+
+    sid, path, data = _snapshot_for_trip()
+    data.update(patch)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    at = fresh(sid=sid)
+    assert not at.exception
+    assert at.session_state["walk_speed"] > 0
+    assert at.session_state["time_mode"] in ("Now", "Leave at", "Arrive by")
+
+
+@pytest.mark.parametrize("sid", ["../../etc/passwd", "abcdef12\n", "A" * 12, "a" * 500, ""])
+def test_hostile_sid_is_ignored(sid):
+    at = fresh(sid=sid, s="1.3526,103.9452", e="1.2840,103.8515")
+    assert not at.exception
+
+
+def test_same_origin_and_destination_via_url_shows_no_trip():
+    at = fresh(s="1.3526,103.9452", e="1.35262,103.94521", fn="A", tn="B")
+    assert not at.exception
+    assert at.session_state["trip"] is None
+
+
+def _hero_html(at):
+    return next(m.value for m in at.markdown if "class='hero'" in m.value)
+
+
+def test_arrive_by_leave_by_already_passed_leads_with_the_leave_now_outcome():
+    from datetime import timedelta
+
+    from sgtransit.util import now_sgt
+
+    soon = (now_sgt() + timedelta(minutes=8)).strftime("%H:%M")  # far less than the ~45 min trip
+    at = fresh(s="1.3526,103.9452", e="1.2840,103.8515", fn="Home", tn="Work", m="arr", t=soon)
+    assert not at.exception
+    html = _hero_html(at)
+    assert "Earliest arrival" in html and "m late" in html and "Time passed" not in html
+    assert any("any more" in w.value and "Leaving now" in w.value for w in at.warning)
+
+
+def test_arrive_by_with_time_to_spare_leads_with_leave_by():
+    from datetime import timedelta
+
+    from sgtransit.util import now_sgt
+
+    later = (now_sgt() + timedelta(minutes=150)).strftime("%H:%M")
+    at = fresh(s="1.3526,103.9452", e="1.2840,103.8515", fn="Home", tn="Work", m="arr", t=later)
+    assert not at.exception
+    html = _hero_html(at)
+    assert "Leave by" in html and "Leave earlier" in html
+
+
+def test_unknown_place_says_what_to_try_next():
+    at = fresh()
+    at.text_input(key="origin_text").set_value("zzzz").run()
+    assert not at.exception
+    assert any("Nothing found for" in c.value and "postal code" in c.value for c in at.caption)
+
+
+def test_toolbar_labels_describe_what_is_inside():
+    at = trip_at()
+    popovers = [p.proto.popover.label for p in at.get("popover")]
+    assert popovers == ["On board", "Bike", "Settings", "Edit legs"]
