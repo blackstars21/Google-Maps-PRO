@@ -137,7 +137,7 @@ details.stops li .tnum{ opacity:.75; min-width:3.1em; }
 .bus-card{ border:1px solid var(--line-2); border-radius:13px; padding:9px 6px; text-align:center; margin-bottom:6px; background:rgba(128,128,128,.04); }
 .bus-card-likely{ border:1.5px solid var(--warn); background:linear-gradient(180deg,rgba(217,119,6,.16) 0%,rgba(217,119,6,.05) 100%); box-shadow:0 4px 14px rgba(217,119,6,.14); }
 .bus-card-picked{ border:1.5px solid var(--accent); background:rgba(37,99,235,.08); }
-.bus-role{ font-size:.66rem; font-weight:800; text-transform:uppercase; letter-spacing:.03em; opacity:.85; }
+.bus-role{ font-size:.74rem; font-weight:700; opacity:.85; }
 .bus-eta{ font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:1.25rem; font-weight:700; margin:3px 0 1px; }
 .bus-wait{ font-size:.76rem; font-weight:700; }
 .bus-info{ font-size:.68rem; opacity:.75; margin-top:3px; }

@@ -8,6 +8,8 @@ is deterministic and testable."""
 
 from __future__ import annotations
 
+import math
+
 MIN_PCT = 3.4  # ~11 px on a 330 px phone bar: a visible, tappable-looking sliver
 LABEL_PCT = 11.0  # a segment this wide can carry an in-bar label (icon / line code)
 
@@ -99,3 +101,12 @@ def axis_positions(
         for a, b in zip(order, order[1:], strict=False):
             pos[b] = max(pos[b], pos[a] + gap)
     return [round(pos[i], 2) for i in range(len(minutes))]
+
+
+def fit_zoom(lon_span: float, lat_span: float, width: float = 340, height: float = 500, pad: float = 0.45) -> float:
+    """Web-mercator zoom (deck.gl, 512 px world tile) so a bounding box fits a `width` x `height` px map with
+    some breathing room (near the equator, which is fine for Singapore)."""
+    lon_span, lat_span = max(lon_span, 0.002), max(lat_span, 0.002)
+    zx = math.log2(width * 360.0 / (512.0 * lon_span))
+    zy = math.log2(height * 360.0 / (512.0 * lat_span))
+    return max(10.0, min(16.5, min(zx, zy) - pad))

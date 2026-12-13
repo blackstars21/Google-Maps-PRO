@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import math
 from datetime import datetime, timedelta
 
 import streamlit as st
@@ -56,6 +55,7 @@ from ..util import (
     stretch,
 )
 from . import components as C
+from .viz import fit_zoom
 
 
 def flash(kind: str, msg: str | None) -> None:
@@ -360,14 +360,21 @@ def render_map(plan, legs, trip) -> None:
         return
     lons = [p[0] for x in paths for p in x["path"]]
     lats = [p[1] for x in paths for p in x["path"]]
-    span = max(max(lons) - min(lons), max(lats) - min(lats), 0.004)
-    zoom = max(10.0, min(16.0, math.log2(360 / span) - 1.4))
+    zoom = fit_zoom(max(lons) - min(lons), max(lats) - min(lats))
     ends = []
     for ll, col, name in ((trip["start_ll"], [22, 163, 74], "Start"), (trip["end_ll"], [220, 38, 38], "Destination")):
         lat, lon = map(float, ll.split(","))
         ends.append({"position": [lon, lat], "color": col, "name": name})
     deck = pdk.Deck(
         layers=[
+            pdk.Layer(  # casing: keeps routes legible on any basemap, light or dark
+                "PathLayer",
+                data=paths,
+                get_path="path",
+                get_color=[24, 24, 27, 230] if _is_dark() else [255, 255, 255, 235],
+                width_min_pixels=9,
+                rounded=True,
+            ),
             pdk.Layer(
                 "PathLayer",
                 data=paths,
