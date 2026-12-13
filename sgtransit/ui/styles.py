@@ -81,11 +81,17 @@ div[data-testid="stVerticalBlockBorderWrapper"]{ border-radius:var(--r-xl) !impo
 .stat-lbl{ font-size:.63rem; text-transform:uppercase; letter-spacing:.06em; opacity:.7; font-weight:700; }
 .stat-val{ font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:1.05rem; font-weight:700; margin:2px 0 0; }
 .stat-sub{ font-size:.66rem; opacity:.72; font-weight:600; }
-.prop-bar{ display:flex; height:9px; border-radius:999px; overflow:hidden; gap:2px; background:var(--surface-2); }
-.prop-bar > div{ min-width:3px; }
-.prop-bar .seg-wait{ background:repeating-linear-gradient(135deg,rgba(148,163,184,.55) 0 4px,rgba(148,163,184,.25) 4px 8px); }
-.prop-bar .seg-move{ background:rgba(100,116,139,.55); }
+.prop-bar{ display:flex; height:26px; border-radius:9px; overflow:hidden; gap:2px; background:transparent; }
+.prop-bar.sm{ height:12px; border-radius:6px; }
+.prop-bar .seg{ min-width:0; display:flex; align-items:center; justify-content:center; gap:3px; color:#fff; font-size:.7rem; font-weight:800;
+  letter-spacing:.01em; overflow:hidden; white-space:nowrap; border-radius:3px; }
+.prop-bar .seg:first-child{ border-radius:9px 3px 3px 9px; } .prop-bar .seg:last-child{ border-radius:3px 9px 9px 3px; }
+.prop-bar.sm .seg:first-child{ border-radius:6px 2px 2px 6px; } .prop-bar.sm .seg:last-child{ border-radius:2px 6px 6px 2px; }
+.prop-bar .seg-wait{ background:repeating-linear-gradient(135deg,rgba(148,163,184,.75) 0 3px,rgba(148,163,184,.22) 3px 6px); color:inherit; font-size:.64rem; }
+.prop-bar .seg-move{ background:rgba(100,116,139,.6); }
 .split-labels{ display:flex; justify-content:space-between; font-size:.74rem; opacity:.85; flex-wrap:wrap; gap:6px; margin-top:8px; font-weight:600; }
+.sw{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+.sw-move{ background:#64748B; } .sw-wait{ background:repeating-linear-gradient(135deg,#94A3B8 0 2px,rgba(148,163,184,.25) 2px 4px); }
 .slack-pill{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 12px; margin-bottom:10px;
   border-radius:var(--r-md); background:rgba(217,119,6,.10); border:1px solid rgba(217,119,6,.32); font-size:.8rem; font-weight:600; }
 .banner{ display:flex; gap:9px; align-items:flex-start; padding:9px 12px; margin:6px 0; border-radius:var(--r-md); font-size:.8rem; font-weight:600;
