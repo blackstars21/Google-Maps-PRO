@@ -66,7 +66,7 @@ def flash(kind: str, msg: str | None) -> None:
 # =============================================================== search screen
 def place_field(side: str, label: str, placeholder: str, color: str):
     st.markdown(
-        f"<div class='field-lbl'><span class='dot' style='background:{color}'></span>{esc(label)}</div>",
+        f"<div class='field-lbl'><span class='dot' style='background:{color}' aria-hidden='true'></span>{esc(label)}</div>",
         unsafe_allow_html=True,
     )
     st.text_input(label, key=f"{side}_text", placeholder=placeholder, label_visibility="collapsed")
@@ -131,8 +131,8 @@ def search_panel() -> None:
     ss._quick_map = quick
 
     with st.container(border=True):
-        o_choice = place_field("origin", "From", "Place, postal code or lat,lon", "#16A34A")
-        d_choice = place_field("dest", "To", "Place, postal code or lat,lon", "#DC2626")
+        o_choice = place_field("origin", "From", "Station, place or postal code", "#16A34A")
+        d_choice = place_field("dest", "To", "Station, place or postal code", "#DC2626")
         v_choice = via_field()
         st.segmented_control(
             "When",
@@ -217,6 +217,11 @@ def summary_bar() -> None:
         "Leave now"
         if m == "now"
         else (f"Arrive by {ss.trip_time:%H:%M}" if m == "arr" else f"Leave {ss.trip_time:%H:%M}")
+    )
+    st.markdown(
+        f"<div class='sr-only' role='status'>Routes from {esc(clean_stop_name(trip['origin_name']))} "
+        f"to {esc(clean_stop_name(trip['dest_name']))}: {len(trip['options'])} options. {esc(when)}.</div>",
+        unsafe_allow_html=True,
     )
     c1, c2, c3 = st.columns([3.6, 0.9, 1.2], vertical_alignment="center")
     with c1:
@@ -554,7 +559,7 @@ def results_view() -> None:
         clients.prefetch_bus_stops(lg["stop_code"] for o in options for lg in o["legs"] if lg["mode"] == "BUS")
 
     with tools_box:
-        st.markdown("<div class='sec-lbl'>Adjust this trip</div>", unsafe_allow_html=True)
+        st.markdown("<div class='sec-lbl' role='heading' aria-level='2'>Adjust this trip</div>", unsafe_allow_html=True)
         _toolbar(legs, rv)
     c = cfg()
 

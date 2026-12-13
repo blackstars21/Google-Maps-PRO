@@ -14,8 +14,8 @@ CSS = """
   --shadow:0 1px 2px rgba(0,0,0,.05),0 6px 20px rgba(0,0,0,.06);
 }
 @media (prefers-color-scheme:dark){ :root{ --ok-t:#4ADE80; --warn-t:#FBBF24; --bad-t:#F87171; } }
-html, body, [class*="css"], .stMarkdown, button, input, textarea { font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
-.block-container { padding-top:.9rem; padding-bottom:4rem; max-width:680px; }
+html, body, [class*="css"], .stMarkdown, button, input, textarea { font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,Roboto,'Helvetica Neue',Arial,sans-serif; }
+.block-container { padding-top:.9rem; padding-bottom:calc(4rem + env(safe-area-inset-bottom,0px)); max-width:680px; }
 #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] { visibility:hidden; height:0; }
 header[data-testid="stHeader"] { background:transparent; }
 .tnum { font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace; font-variant-numeric:tabular-nums; }
@@ -32,6 +32,12 @@ header[data-testid="stHeader"] { background:transparent; }
   .block-container{ padding-left:.9rem; padding-right:.9rem; }
 }
 
+@media (max-width:380px){  /* very narrow phones: stack origin / destination, tighten labels */
+  .summary-bar .route-txt{ flex-direction:column; align-items:flex-start; gap:2px; white-space:normal; }
+  .summary-bar .route-txt .muted{ display:none; }
+  .stat-lbl{ letter-spacing:0; }
+}
+
 /* Buttons & inputs: 44px touch targets, softer corners */
 div[data-testid="stButton"] button, div[data-testid="stPopover"] button, div[data-testid="stLinkButton"] a{
   border-radius:12px !important; min-height:2.75rem; transition:transform .12s ease, box-shadow .15s ease, filter .15s ease; }
@@ -44,6 +50,26 @@ button[kind="primary"]{
 button[kind="primary"]:hover{ filter:brightness(1.07); }
 div[data-testid="stTextInput"] input{ border-radius:12px !important; min-height:2.75rem; }
 div[data-testid="stVerticalBlockBorderWrapper"]{ border-radius:var(--r-xl) !important; box-shadow:var(--shadow); }
+
+/* Touch targets (44px) for Streamlit controls that default to 32-38px */
+div[data-testid="stPills"] button, div[data-testid="stSegmentedControl"] button{ min-height:2.75rem !important; }
+div[data-testid="stExpander"] summary{ min-height:2.75rem; }
+div[data-testid="stLinkButton"] a p{ white-space:normal !important; text-align:center; }
+label[data-baseweb="checkbox"]{ min-height:2.75rem; align-items:center; }
+details.stops summary{ padding:12px 0 !important; }
+.leg-meta a{ display:inline-block; padding:13px 2px; margin:-13px 0; }
+
+/* Screen-reader-only text (status lines, hidden labels) */
+.sr-only{ position:absolute !important; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+
+/* Windows high-contrast / forced colours: colour fills vanish, so draw the shapes */
+@media (forced-colors:active){
+  .line-badge,.mode-badge,.hero-chip,.leg-box,.stat,.arrive-pill,.live-pill,.bus-card{ border:1px solid CanvasText; forced-color-adjust:none; }
+  .line-badge{ border-color:currentColor; }
+  .prop-bar{ border:1px solid CanvasText; }
+  .prop-bar > div{ forced-color-adjust:none; }
+  .tl-dot,.tl-dot-sm{ background:CanvasText !important; box-shadow:none !important; }
+}
 
 /* Header */
 .nav-bar{ display:flex; justify-content:space-between; align-items:center; padding:2px 2px 14px; }
@@ -81,7 +107,7 @@ div[data-testid="stVerticalBlockBorderWrapper"]{ border-radius:var(--r-xl) !impo
 .hero-meta{ font-size:.86rem; font-weight:600; opacity:.88; margin:6px 0 12px; }
 .hero-stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
 .stat{ background:rgba(128,128,128,.10); border:1px solid var(--line); border-radius:var(--r-md); padding:8px 8px 7px; text-align:center; }
-.stat-lbl{ font-size:.63rem; text-transform:uppercase; letter-spacing:.06em; opacity:.76; font-weight:700; }
+.stat-lbl{ white-space:nowrap; font-size:.63rem; text-transform:uppercase; letter-spacing:.06em; opacity:.76; font-weight:700; }
 .stat-val{ font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:1.05rem; font-weight:700; margin:2px 0 0; }
 .stat-sub{ font-size:.66rem; opacity:.76; font-weight:600; }
 .prop-bar{ display:flex; height:9px; border-radius:999px; overflow:hidden; gap:2px; background:var(--surface-2); }

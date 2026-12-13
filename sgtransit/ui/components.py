@@ -12,14 +12,14 @@ from .icons import MODE_ICON, icon
 
 def header_html(now, demo: bool) -> str:
     pill = (
-        "<div class='live-pill demo tnum'><span class='pulse-dot'></span>DEMO DATA</div>"
+        "<div class='live-pill demo tnum'><span class='pulse-dot' aria-hidden='true'></span>DEMO DATA</div>"
         if demo
-        else f"<div class='live-pill tnum'><span class='pulse-dot'></span>SGT {hm(now)}</div>"
+        else f"<div class='live-pill tnum'><span class='pulse-dot' aria-hidden='true'></span>SGT {hm(now)}</div>"
     )
     return (
         "<div class='nav-bar'><div class='brand-wrap'>"
         f"<div class='brand-icon'>{icon('train', 21)}</div><div>"
-        "<div class='brand-title'>SG Transit</div>"
+        "<div class='brand-title' role='heading' aria-level='1'>SG Transit</div>"
         "<div class='brand-sub'>Live buses · station-depth timing</div></div></div>"
         f"{pill}</div>"
     )
@@ -28,8 +28,8 @@ def header_html(now, demo: bool) -> str:
 def summary_html(origin, dest, when) -> str:
     return (
         "<div class='summary-bar'><span class='route-txt'>"
-        f"<span class='dot' style='background:#16A34A'></span>{esc(origin)}"
-        f"<span class='muted'>→</span><span class='dot' style='background:#DC2626'></span>{esc(dest)}"
+        f"<span class='dot' style='background:#16A34A' aria-hidden='true'></span>{esc(origin)}"
+        f"<span class='muted' aria-hidden='true'>→</span><span class='sr-only'> to </span><span class='dot' style='background:#DC2626' aria-hidden='true'></span>{esc(dest)}"
         f"</span><span class='when'>{esc(when)}</span></div>"
     )
 
@@ -109,7 +109,7 @@ def hero_html(plan, mode, now, cal, fare, walk_m) -> str:
         else:
             meta = f"Leave {hm(start)} · {fmt_rel_mins(until)}"
 
-        stats = _stat("If you miss it", hm(arrive + timedelta(minutes=extra)), f"+{extra}m") + _stat(
+        stats = _stat("Worst case", hm(arrive + timedelta(minutes=extra)), f"+{extra}m") + _stat(
             "Total", f"{total}m", "door to door"
         )
     third = _stat("Walk", walk_txt, f"fare S${fare}" if fare else "")
@@ -118,13 +118,13 @@ def hero_html(plan, mode, now, cal, fare, walk_m) -> str:
     if plan["buffer"]:
         right.append(f"{plan['buffer']}m buffer")
     return (
-        "<div class='hero'><div class='hero-top'><div>"
+        "<div class='hero' role='region' aria-label='Journey summary'><div class='hero-top'><div>"
         f"<div class='hero-kicker'>{icon('flag', 13)}{esc(kicker)}</div>"
         f"<div class='hero-big'>{esc(big)}</div></div>"
         f"<div class='hero-chip {chip_cls}'>{esc(chip)}</div></div>"
         f"<div class='hero-meta'>{esc(meta)}</div>"
         f"<div class='hero-stats'>{stats}{third}</div>"
-        f"<div class='prop-bar'>{_bar_segments(plan)}</div>"
+        f"<div class='prop-bar' role='img' aria-label='{esc(left)}, {esc(' and '.join(right))}'>{_bar_segments(plan)}</div>"
         f"<div class='split-labels'><span>{left}</span><span>{esc(' · '.join(right))}</span></div></div>"
     )
 
