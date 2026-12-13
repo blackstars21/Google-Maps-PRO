@@ -16,6 +16,7 @@ from .stations import (
     STATION_INTERCHANGE_BUFFERS,
     TRANSIT,
     get_line_color,
+    station_key,
 )
 from .util import compute_cycle_minutes, minutes_between, parse_dt_sgt
 
@@ -33,7 +34,7 @@ def is_internal_rail_walk(legs, i) -> bool:
     prev_lg, cur, nxt = legs[i - 1], legs[i], legs[i + 1]
     if cur["mode"] != "WALK" or prev_lg["mode"] not in RAIL or nxt["mode"] not in RAIL:
         return False
-    same = prev_lg["to_name"].lower().strip() == nxt["from_name"].lower().strip()
+    same = station_key(prev_lg["to_name"]) == station_key(nxt["from_name"])
     return same or cur.get("dist_m", 0) <= 180
 
 
@@ -226,7 +227,7 @@ def simulate(legs, start_dt, cfg, live, cal=None, lookup=None):
         absorbed = 0  # buffer minutes that overlap OneMap's timetable slack
         if use_buf and mode in RAIL and not is_cal:
             if prev_lg is not None and prev_lg["mode"] in RAIL:
-                m = STATION_INTERCHANGE_BUFFERS.get(leg["from_name"].lower(), 3)
+                m = STATION_INTERCHANGE_BUFFERS.get(station_key(leg["from_name"]), 3)
                 if m > 0:
                     connector("transfer", f"Interchange at {leg['from_name']}", m, "#8B5CF6", "move")
                     move_total += m

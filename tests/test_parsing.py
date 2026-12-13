@@ -122,3 +122,12 @@ def test_parse_itinerary_survives_garbage_fields():
             assert isinstance(out["legs"], list)
     for top in (None, [], "x", {"legs": None}, {"legs": [None, 1]}):
         assert parse_itinerary(top if isinstance(top, dict) else {"legs": top})["legs"] == []
+
+
+def test_station_lookup_tolerates_code_suffixes():
+    from sgtransit.stations import station_key
+
+    assert station_key("Tampines MRT (EW1/DT32)") == "tampines mrt"
+    assert station_key("BUGIS MRT STATION") == "bugis mrt"
+    assert lookup_station_buffer("Bugis MRT (EW12/DT14)", "SUBWAY") == lookup_station_buffer("Bugis MRT", "SUBWAY") == 3
+    assert lookup_station_buffer("Some LRT (BP1)", "TRAM") == 1
