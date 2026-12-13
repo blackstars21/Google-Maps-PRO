@@ -310,3 +310,17 @@ def test_naive_picked_eta_and_calibration_do_not_crash():
     assert p["arrive"].tzinfo is not None
     cal = {"leg_idx": 1, "cal_dt": "2026-06-01T08:02:00", "rem_min": 6, "stop_name": "X", "route": "1", "mode": "BUS"}
     assert simulate(BUS_TRIP, None, CFG, live=True, cal=cal, lookup=fake_lookup([]))["start"].hour == 8
+
+
+def test_arrive_by_across_midnight_and_infeasible():
+    from sgtransit.util import parse_hhmm, resolve_ref_dt
+
+    now = datetime(2026, 6, 1, 23, 40, tzinfo=SGT)
+    ref = resolve_ref_dt(parse_hhmm("00:30"), now)
+    assert ref.date() > now.date()
+    lookup = fake_lookup(arrivals(12, 22, 32, now=now))
+    p = plan_trip(BUS_TRIP, CFG, ref, "arr", now, lookup=lookup)
+    assert p["arrive"] <= ref and not p["late"]
+    # a target nobody can make: flagged late, never an exception
+    tight = plan_trip(BUS_TRIP, CFG, now + timedelta(minutes=10), "arr", now, lookup=lookup)
+    assert tight["late"] and tight["arrive"] > now + timedelta(minutes=10)
