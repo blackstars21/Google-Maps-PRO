@@ -72,3 +72,53 @@ def test_bad_fare_and_missing_fields_do_not_crash():
     out = parse_itinerary({"legs": [{"mode": "BUS", "duration": 60}], "fare": "n/a"})
     assert out["fare"] is None and out["legs"][0]["mode"] == "BUS"
     assert parse_itinerary({})["legs"] == []
+
+
+def test_parse_itinerary_survives_garbage_fields():
+    """OneMap payloads are untrusted: wrong types / nulls / NaN must never raise."""
+    import copy
+
+    base = {
+        "walkDistance": 300,
+        "fare": "1.5",
+        "legs": [
+            {"mode": "WALK", "duration": 120, "distance": 100, "from": {"name": "Origin"}, "to": {"name": "Bugis MRT"}},
+            {
+                "mode": "SUBWAY",
+                "routeShortName": "EW",
+                "duration": 600,
+                "startTime": 3000,
+                "endTime": 9000,
+                "from": {"name": "Bugis MRT", "stopCode": "EW12", "lat": 1.3, "lon": 103.8},
+                "to": {"name": "X"},
+                "intermediateStops": [{"name": "a", "arrival": 4000}],
+            },
+        ],
+    }
+    junk = [None, "", -5, "x", [], {}, float("nan"), float("inf"), True, 10**30]
+    keys = [
+        ("walkDistance",),
+        ("legs",),
+        ("legs", 0),
+        ("legs", 0, "duration"),
+        ("legs", 0, "distance"),
+        ("legs", 0, "from"),
+        ("legs", 1, "to"),
+        ("legs", 1, "startTime"),
+        ("legs", 1, "endTime"),
+        ("legs", 1, "intermediateStops"),
+        ("legs", 1, "from", "stopCode"),
+        ("legs", 1, "from", "lat"),
+        ("legs", 1, "intermediateStops", 0, "arrival"),
+    ]
+    for path in keys:
+        for v in junk:
+            d = copy.deepcopy(base)
+            node = d
+            for k in path[:-1]:
+                node = node[k]
+            node[path[-1]] = v
+            out = parse_itinerary(d, "Dest")
+            assert isinstance(out["legs"], list)
+    for top in (None, [], "x", {"legs": None}, {"legs": [None, 1]}):
+        assert parse_itinerary(top if isinstance(top, dict) else {"legs": top})["legs"] == []
