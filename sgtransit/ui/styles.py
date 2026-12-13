@@ -153,5 +153,14 @@ details.stops li .tnum{ opacity:.75; min-width:3.1em; }
 [class*="st-key-opt_"] button p strong{ font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:1.32rem;
   font-weight:700; letter-spacing:-.04em; opacity:1; line-height:1.15; }
 @media (prefers-color-scheme:dark){ .mode-badge{ filter:brightness(1.55) saturate(1.1); } }
+.prop-bar.sm .seg{ font-size:0; } .prop-bar.sm .seg svg{ display:none; }
+.cmp{ margin:6px 0 6px; display:flex; flex-direction:column; gap:5px; }
+.cmp-row{ display:flex; align-items:center; gap:8px; opacity:.72; }
+.cmp-row.cmp-sel{ opacity:1; }
+.cmp-row.cmp-sel .cmp-lbl{ color:var(--accent); }
+.cmp-row.cmp-sel .cmp-lbl::before{ content:''; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--accent); margin-right:5px; vertical-align:1px; }
+.cmp-lbl{ flex:0 0 3.4rem; font-size:.7rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cmp-track{ flex:1; min-width:0; }
+.cmp-min{ flex:0 0 2.6rem; text-align:right; font-size:.72rem; font-weight:700; }
 </style>
 """

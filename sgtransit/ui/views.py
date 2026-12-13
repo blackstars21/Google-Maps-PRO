@@ -597,6 +597,21 @@ def results_view() -> None:
                         st.query_params["r"] = str(idx)
                         st.rerun()
 
+    with cards_box:
+        st.markdown(
+            C.compare_html(
+                [
+                    (
+                        " ".join(lg["route"] for lg in opt_legs if lg["mode"] in TRANSIT) or "Walk",
+                        p,
+                        idx == sel,
+                    )
+                    for _, _, idx, p, _, opt_legs in shown
+                ]
+            ),
+            unsafe_allow_html=True,
+        )
+
     if c["rain_mode"]:
         exposed = next(p["exposed_walk"] for _, _, idx, p, _, _ in ranked if idx == sel)
         if exposed >= 5:

@@ -139,6 +139,23 @@ def hero_html(plan, mode, now, cal, fare, walk_m) -> str:
     )
 
 
+def compare_html(rows) -> str:
+    """rows: [(label, plan, selected)] -> aligned bars on one shared minutes axis,
+    so the eye can rank options by length without reading numbers."""
+    if len(rows) < 2:
+        return ""
+    longest = max(p["total"] for _, p, _ in rows) or 1
+    out = []
+    for label, p, selected in rows:
+        w = max(8.0, 100.0 * p["total"] / longest)
+        out.append(
+            f"<div class='cmp-row{' cmp-sel' if selected else ''}'><span class='cmp-lbl'>{esc(label)}</span>"
+            f"<div class='cmp-track'><div style='width:{w:.1f}%'>{journey_bar_html(p, 'sm')}</div></div>"
+            f"<span class='cmp-min tnum'>{p['total']}m</span></div>"
+        )
+    return f"<div class='cmp' aria-label='Options compared on one time scale'>{''.join(out)}</div>"
+
+
 def slack_html(sl) -> str:
     return (
         f"<div class='slack-pill'><span>{icon('clock', 15)} Leave as late as "
