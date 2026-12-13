@@ -184,3 +184,42 @@ def test_via_options_chain_two_searches(monkeypatch):
     out = state._via_options("1,1", "2,2", "City Square Mall", via, datetime(2026, 1, 1, 8, tzinfo=SGT), False, False)
     assert seen == [("1,1", "9,9"), ("9,9", "2,2")]
     assert [lg["mode"] for lg in out[0]["legs"]] == ["SUBWAY", "BUS"]
+
+
+def _snapshot_for_trip():
+    import json
+
+    at = trip_at()
+    sid = at.session_state["trip"]["sid"]
+    path = os.path.join("/tmp/sg_transit_test", f"{sid}.json")
+    with open(path, encoding="utf-8") as f:
+        return sid, path, json.load(f)
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"cfg": {"walk_speed": 0, "bike_speed": "fast", "extra_buffer": 10**9, "rain_mode": "yes"}},
+        {"time_mode": "Bogus"},
+        {"selected": 10**6},
+        {"calibration": {"leg_idx": 99, "cal_dt": "nope", "rem_min": 3}},
+        {"active_legs": "garbage"},
+    ],
+)
+def test_corrupt_snapshot_never_crashes_the_app(patch):
+    import json
+
+    sid, path, data = _snapshot_for_trip()
+    data.update(patch)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    at = fresh(sid=sid)
+    assert not at.exception
+    assert at.session_state["walk_speed"] > 0
+    assert at.session_state["time_mode"] in ("Now", "Leave at", "Arrive by")
+
+
+@pytest.mark.parametrize("sid", ["../../etc/passwd", "abcdef12\n", "A" * 12, "a" * 500, ""])
+def test_hostile_sid_is_ignored(sid):
+    at = fresh(sid=sid, s="1.3526,103.9452", e="1.2840,103.8515")
+    assert not at.exception
