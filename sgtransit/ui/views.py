@@ -17,6 +17,7 @@ from ..engine import (
     route_score,
     simulate,
 )
+from ..extras import service_warnings, summary_text
 from ..state import (
     MODE_LABELS,
     cfg,
@@ -673,6 +674,9 @@ def results_view() -> None:
                     unsafe_allow_html=True,
                 )
 
+        for w in service_warnings(plan):
+            st.warning(md_escape(w), icon=":material/schedule:")
+
         sl = plan.get("slack")
         if sl and mode != "arr" and not cal and sl["mins"] >= 2:
             st.markdown(C.slack_html(sl), unsafe_allow_html=True)
@@ -692,6 +696,13 @@ def results_view() -> None:
     st.write("")
     if st.toggle("Show route map", key="show_map"):
         render_map(plan, legs, trip)
+
+    with st.expander("Share this trip", icon=":material/ios_share:"):
+        st.code(
+            summary_text(plan, legs, trip["origin_name"], trip["dest_name"], mode),
+            language=None,
+            wrap_lines=True,
+        )
 
     f1, f2 = st.columns(2)
     with f1:

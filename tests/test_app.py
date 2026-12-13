@@ -184,3 +184,10 @@ def test_via_options_chain_two_searches(monkeypatch):
     out = state._via_options("1,1", "2,2", "City Square Mall", via, datetime(2026, 1, 1, 8, tzinfo=SGT), False, False)
     assert seen == [("1,1", "9,9"), ("9,9", "2,2")]
     assert [lg["mode"] for lg in out[0]["legs"]] == ["SUBWAY", "BUS"]
+
+
+def test_share_summary_is_shown_for_the_trip():
+    at = fresh()
+    next(b for b in at.button if "Home" in b.label and "Work" in b.label).click().run()
+    assert not at.exception
+    assert any(c.value.startswith("Home → Work\nLeave ") and " · arrive " in c.value for c in at.code)
