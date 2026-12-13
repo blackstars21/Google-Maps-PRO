@@ -23,7 +23,7 @@ from .config import (
 from .engine import plan_trip, route_score
 from .parsing import parse_itinerary
 from .stations import clean_stop_name
-from .util import now_sgt, parse_coord, parse_hhmm, redact, resolve_ref_dt
+from .util import distance_m, now_sgt, parse_coord, parse_hhmm, redact, resolve_ref_dt
 
 ss = st.session_state
 MODE_LABELS = {"now": "Now", "dep": "Leave at", "arr": "Arrive by"}
@@ -331,6 +331,11 @@ def _via_options(start_ll, end_ll, dname, via, ref, fresh, rain) -> list[dict]:
 def run_search(start_ll, end_ll, oname, dname, *, fresh=False, via=None):
     """Fetch + parse + rank routes and publish them to session state.
     Returns (ok, message)."""
+    a, b = parse_coord(start_ll), parse_coord(end_ll)
+    if not a or not b:
+        return False, "Those points aren't in Singapore."
+    if distance_m(a, b) < 50:
+        return False, "Start and destination are the same place."
     now = now_sgt()
     mode = mode_code()
     ref = current_ref_dt(now)

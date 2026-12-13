@@ -97,6 +97,15 @@ def parse_coord(s) -> tuple[float, float] | None:
     return (lat, lon) if in_singapore(lat, lon) else None
 
 
+def distance_m(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Great-circle distance in metres between two (lat, lon) points."""
+    from math import asin, cos, radians, sin, sqrt
+
+    (la1, lo1), (la2, lo2) = a, b
+    h = sin(radians(la2 - la1) / 2) ** 2 + cos(radians(la1)) * cos(radians(la2)) * sin(radians(lo2 - lo1) / 2) ** 2
+    return 2 * 6371000 * asin(sqrt(h))
+
+
 def hex_to_rgb(h: str) -> list[int]:
     h = h.lstrip("#")
     return [int(h[i : i + 2], 16) for i in (0, 2, 4)]

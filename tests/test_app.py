@@ -223,3 +223,9 @@ def test_corrupt_snapshot_never_crashes_the_app(patch):
 def test_hostile_sid_is_ignored(sid):
     at = fresh(sid=sid, s="1.3526,103.9452", e="1.2840,103.8515")
     assert not at.exception
+
+
+def test_same_origin_and_destination_via_url_shows_no_trip():
+    at = fresh(s="1.3526,103.9452", e="1.35262,103.94521", fn="A", tn="B")
+    assert not at.exception
+    assert at.session_state["trip"] is None

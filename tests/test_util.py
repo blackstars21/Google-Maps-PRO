@@ -70,3 +70,10 @@ def test_redact_removes_configured_secrets(monkeypatch):
     out = redact("boom SUPERSECRETKEY123 and hunter2-pass " + "x" * 1000)
     assert "SUPERSECRETKEY123" not in out and "hunter2-pass" not in out
     assert len(out) <= 300
+
+
+def test_distance_m():
+    from sgtransit.util import distance_m
+
+    assert distance_m((1.3, 103.8), (1.3, 103.8)) == 0
+    assert 110_000 < distance_m((1.0, 103.8), (2.0, 103.8)) < 112_000
