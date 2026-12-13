@@ -270,20 +270,29 @@ MRT_LINE_COLORS = {
     "BP": "#748477",
     "SK": "#748477",
     "PG": "#748477",
+    # Jurong Region Line (teal; opens in stages from mid-2028). OneMap may name it JRL or use JS/JE/JW codes.
+    "JR": "#0099AA",
+    "JS": "#0099AA",
+    "JE": "#0099AA",
+    "JW": "#0099AA",
 }
 
 LINE_NAMES = {
     "NS": "North South Line",
     "EW": "East West Line",
-    "CG": "Changi Airport Line",
+    "CG": "East West Line (Changi Airport)",
     "NE": "North East Line",
     "CC": "Circle Line",
-    "CE": "Circle Line Ext.",
+    "CE": "Circle Line (Marina Bay)",
     "DT": "Downtown Line",
     "TE": "Thomson-East Coast Line",
     "BP": "Bukit Panjang LRT",
     "SK": "Sengkang LRT",
     "PG": "Punggol LRT",
+    "JR": "Jurong Region Line",
+    "JS": "Jurong Region Line",
+    "JE": "Jurong Region Line",
+    "JW": "Jurong Region Line",
 }
 
 LOAD_LABELS = {"SEA": "🟢 Seats", "SDA": "🟡 Standing", "LSD": "🔴 Crowded"}

@@ -106,3 +106,19 @@ def test_white_on_accent_and_status_fills():
     fills.append(hexrgb(re.search(r"\.hero-chip\.ok\{ background:(#[0-9A-Fa-f]{6})", CSS).group(1)))
     for fill in fills:
         assert contrast_ratio(white, fill) >= AA, fill
+
+
+def test_every_coloured_line_has_a_name_and_a_matching_code_prefix():
+    from sgtransit.stations import LINE_NAMES, line_code
+
+    assert set(MRT_LINE_COLORS) == set(LINE_NAMES)
+    for route, code in {
+        "NSL": "NS",
+        "ewl": "EW",
+        "CG1": "CG",
+        "TEL": "TE",
+        "DTL": "DT",
+        "BPL": "BP",
+        "JRL": "JR",
+    }.items():
+        assert line_code(route) == code and code in MRT_LINE_COLORS
