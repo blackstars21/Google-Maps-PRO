@@ -22,7 +22,7 @@ from urllib3.util.retry import Retry
 from . import demo
 from .cache import TTLCache
 from .config import MAX_WALK_M, demo_mode, secret
-from .util import in_singapore, parse_coord, parse_dt_sgt, redact
+from .util import in_singapore, parse_coord, parse_dt_sgt, redact, register_token
 
 ONEMAP = "https://www.onemap.gov.sg"
 LTA = "https://datamall2.mytransport.sg/ltaodataservice"
@@ -81,7 +81,8 @@ def http() -> requests.Session:
 
 
 # --------------------------------------------------------------------- OneMap
-_tok = {"value": None, "exp": 0.0}
+_tok = {"value": None, "exp": 0.0, "fail_at": 0.0, "fail": None}
+LOGIN_FAIL_TTL = 30  # after a failed login, don't ask OneMap again for this long (every click re-runs the app)
 _tok_lock = threading.Lock()
 TOKEN_TTL = 20 * 3600  # fallback when OneMap omits expiry_timestamp (tokens last ~3 days)
 TOKEN_SKEW = 3600  # refresh this long before the advertised expiry
@@ -111,14 +112,21 @@ def onemap_token(force: bool = False) -> str:
         email, password = secret("ONEMAP_EMAIL"), secret("ONEMAP_PASSWORD")
         if not email or not password:
             raise OneMapAuthError("Missing ONEMAP_EMAIL or ONEMAP_PASSWORD (Streamlit secrets or env).")
-        r = http().post(f"{ONEMAP}/api/auth/post/getToken", json={"email": email, "password": password}, timeout=10)
-        if r.status_code in (400, 401, 403):
-            raise OneMapAuthError("OneMap rejected the email/password.")
-        r.raise_for_status()
-        tok = r.json().get("access_token")
-        if not tok:
-            raise OneMapAuthError("OneMap returned no access token.")
-        _tok.update(value=tok, exp=_token_expiry(r.json()))
+        if _tok["fail"] and _time.time() - _tok["fail_at"] < LOGIN_FAIL_TTL:
+            raise _tok["fail"]
+        try:
+            r = http().post(f"{ONEMAP}/api/auth/post/getToken", json={"email": email, "password": password}, timeout=10)
+            if r.status_code in (400, 401, 403):
+                raise OneMapAuthError("OneMap rejected the email/password.")
+            r.raise_for_status()
+            tok = r.json().get("access_token")
+            if not tok:
+                raise OneMapAuthError("OneMap returned no access token.")
+        except Exception as e:  # noqa: BLE001 - remembered, then re-raised
+            _tok.update(fail=e, fail_at=_time.time())
+            raise
+        _tok.update(value=tok, exp=_token_expiry(r.json()), fail=None)
+        register_token(tok)
         return tok
 
 

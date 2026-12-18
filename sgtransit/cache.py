@@ -64,8 +64,8 @@ class TTLCache:
                 return self._call(key, fn, ttl, stale_ttl, neg_ttl)
             finally:
                 with self._lock:
-                    if len(self._flight) > self._max:
-                        self._flight.pop(key, None)
+                    if len(self._flight) > self._max:  # drop only idle locks: nobody is waiting on them
+                        self._flight = {k: f for k, f in self._flight.items() if f.locked()}
 
     def _call(self, key, fn, ttl, stale_ttl, neg_ttl):
         now = time.time()
@@ -86,7 +86,7 @@ class TTLCache:
             val = fn()
         except Exception as e:  # noqa: BLE001 - re-raised below when nothing to serve
             with self._lock:
-                self._fail[key] = (now, str(e) or e.__class__.__name__)
+                self._fail[key] = (time.time(), str(e) or e.__class__.__name__)  # after the call: it may have been slow
             if stale_ok():
                 return ok[1], {"stale": True, "age": now - ok[0]}
             raise

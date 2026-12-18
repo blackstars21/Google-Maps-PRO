@@ -43,7 +43,7 @@ def env(monkeypatch):
     monkeypatch.setenv("LTA_ACCOUNT_KEY", "KEY")
     for c in (clients._bus_cache, clients._routes_cache, clients._places_cache, clients._alerts_cache):
         c.clear()
-    clients._tok.update(value=None, exp=0.0)
+    clients._tok.update(value=None, exp=0.0, fail=None, fail_at=0.0)
     clients._health.update(lta_ok=None, lta_err="")
 
 
@@ -285,3 +285,21 @@ def test_search_drops_offshore_and_malformed_places(monkeypatch):
     got = clients._search_places_uncached("x")
     assert [g["SEARCHVAL"] for g in got] == ["Bugis"]
     assert all(g["SEARCHVAL"] not in ("London", "Nan") for g in got)
+
+
+def test_failed_login_is_not_retried_on_every_call(monkeypatch):
+    fake = use(monkeypatch, FakeHTTP(post=lambda *a, **k: Resp(401)))
+    for _ in range(3):
+        with pytest.raises(clients.OneMapAuthError):
+            clients.onemap_token()
+    assert len(fake.posts) == 1
+
+
+def test_login_is_retried_after_fail_ttl(monkeypatch):
+    fake = use(monkeypatch, FakeHTTP(post=lambda *a, **k: Resp(401)))
+    with pytest.raises(clients.OneMapAuthError):
+        clients.onemap_token()
+    clients._tok["fail_at"] -= clients.LOGIN_FAIL_TTL + 1
+    with pytest.raises(clients.OneMapAuthError):
+        clients.onemap_token()
+    assert len(fake.posts) == 2
