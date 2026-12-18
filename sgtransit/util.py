@@ -22,6 +22,13 @@ def md_escape(x) -> str:
     return _MD_SPECIAL.sub(r"\\\1", str(x))
 
 
+_token = [""]  # set by clients.onemap_token via register_token
+
+
+def register_token(tok: str) -> None:
+    _token[0] = str(tok or "")
+
+
 _SECRET_KEYS = ("ONEMAP_PASSWORD", "LTA_ACCOUNT_KEY", "ONEMAP_EMAIL")
 
 
@@ -32,14 +39,9 @@ def redact(x, limit: int = 300) -> str:
         val = str(secret(key) or "")
         if len(val) >= 4:
             text = text.replace(val, "***")
-    try:  # a cached OneMap token is a credential too
-        from . import clients
-
-        tok = clients._tok.get("value")
-        if tok and len(str(tok)) >= 8:
-            text = text.replace(str(tok), "***")
-    except Exception:  # noqa: BLE001
-        pass
+    tok = _token[0]  # a cached OneMap token is a credential too
+    if len(tok) >= 8:
+        text = text.replace(tok, "***")
     return text[:limit]
 
 

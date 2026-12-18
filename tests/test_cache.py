@@ -66,6 +66,21 @@ def test_recovers_after_negative_ttl():
     assert c.call("k", ok, ttl=60, neg_ttl=0.02)[0] == "back"
 
 
+def test_slow_failure_is_still_negatively_cached():
+    c = TTLCache()
+    calls = {"n": 0}
+
+    def slow_bad():
+        calls["n"] += 1
+        time.sleep(0.1)  # longer than neg_ttl: the failure must be timed from when it happened
+        raise RuntimeError("timeout")
+
+    for _ in range(2):
+        with pytest.raises(RuntimeError):
+            c.call("k", slow_bad, ttl=60, neg_ttl=0.05)
+    assert calls["n"] == 1
+
+
 def test_concurrent_callers_share_one_upstream_call():
     import threading
     import time
