@@ -585,6 +585,7 @@ def results_view() -> None:
     if all(r[2] != sel for r in shown):
         shown[-1] = next(r for r in ranked if r[2] == sel)
 
+    tags = C.route_tags([(r[1], options[r[2]].get("fare"), r[4]) for r in shown])
     with cards_box:
         cols = st.columns(len(shown))
         for rank, (_, total, idx, p, n_tr, opt_legs) in enumerate(shown):
@@ -600,7 +601,7 @@ def results_view() -> None:
                 line3 += f" · ☂ {p['exposed_walk']}m outdoors"
             with cols[rank]:
                 if st.button(
-                    f"**{total} min**\n{when}\n{chain}\n{line3}",
+                    f":gray[{tags[rank].upper()}]\n**{total} min**\n{when}\n{chain}\n{line3}",
                     key=f"opt_{rv}_{idx}",
                     type="primary" if idx == sel else "secondary",
                     **stretch(st.button),

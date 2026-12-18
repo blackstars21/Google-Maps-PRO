@@ -72,3 +72,13 @@ def test_compare_html_scales_to_longest_and_marks_selected():
     html = compare_html([("A", plan(20), True), ("B", plan(40), False)])
     assert "width:50.0%" in html and "width:100.0%" in html and html.count("cmp-sel") == 1
     assert compare_html([("A", plan(20), True)]) == ""
+
+
+def test_route_tags_label_what_makes_each_route_different():
+    from sgtransit.ui.components import route_tags
+
+    # fastest / cheapest / fewest-changes each go to a different card
+    assert route_tags([(40, "2.50", 1), (50, "1.50", 1), (55, "2.00", 0)]) == ["Fastest", "Cheapest", "Fewest changes"]
+    # a tie gives no "fastest"; unknown fares are ignored
+    assert route_tags([(40, None, 1), (40, None, 1)]) == ["Best match", "Option 2"]
+    assert route_tags([(40, "x", 0)]) == ["Best match"]
