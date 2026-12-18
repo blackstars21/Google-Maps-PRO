@@ -178,7 +178,8 @@ details.stops li .tnum{ opacity:.76; min-width:3.1em; }
 /* Route option cards: left-aligned, the minutes are the headline */
 [class*="st-key-opt_"] button{ justify-content:flex-start !important; align-items:flex-start !important; text-align:left !important;
   padding:9px 10px !important; height:100%; }
-[class*="st-key-opt_"] button > div, [class*="st-key-opt_"] button p{ text-align:left !important; width:100%; }
+[class*="st-key-opt_"] button > div, [class*="st-key-opt_"] button > div > span, [class*="st-key-opt_"] button [data-testid="stMarkdownContainer"],
+[class*="st-key-opt_"] button p{ text-align:left !important; width:100%; justify-content:flex-start !important; }
 [class*="st-key-opt_"] button p{ font-size:.74rem !important; font-weight:600 !important; opacity:.9; }
 [class*="st-key-opt_"] button p strong{ font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:1.32rem;
   font-weight:700; letter-spacing:-.04em; opacity:1; line-height:1.15; }
