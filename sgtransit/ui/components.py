@@ -29,10 +29,38 @@ def header_html(now, demo: bool) -> str:
 def summary_html(origin, dest, when) -> str:
     return (
         "<div class='summary-bar'><span class='route-txt'>"
-        f"<span class='dot' style='background:#16A34A' aria-hidden='true'></span>{esc(origin)}"
-        f"<span class='muted' aria-hidden='true'>→</span><span class='sr-only'> to </span><span class='dot' style='background:#DC2626' aria-hidden='true'></span>{esc(dest)}"
+        f"<span class='dot' style='background:#16A34A' aria-hidden='true'></span><span class='nm'>{esc(origin)}</span>"
+        "<span class='muted' aria-hidden='true'>→</span><span class='sr-only'> to </span>"
+        f"<span class='dot' style='background:#DC2626' aria-hidden='true'></span><span class='nm'>{esc(dest)}</span>"
         f"</span><span class='when'>{esc(when)}</span></div>"
     )
+
+
+def route_tags(rows) -> list[str]:
+    """One short label per route card. rows = [(minutes, fare_text_or_None, changes), ...]
+    in display order. A label is only given when it tells the routes apart."""
+
+    def fare(f):
+        try:
+            return float(f)
+        except (TypeError, ValueError):
+            return None
+
+    fares = [fare(r[1]) for r in rows]
+    picks = []
+    for i in range(len(rows)):
+        tag = None
+        if len(rows) > 1:
+            mins, chg = [r[0] for r in rows], [r[2] for r in rows]
+            known = [f for f in fares if f is not None]
+            if mins[i] == min(mins) and mins.count(min(mins)) == 1:
+                tag = "Fastest"
+            elif fares[i] is not None and len(known) > 1 and fares[i] == min(known) and known.count(min(known)) == 1:
+                tag = "Cheapest"
+            elif chg[i] == min(chg) and chg.count(min(chg)) == 1:
+                tag = "Fewest changes"
+        picks.append(tag or ("Best match" if i == 0 else f"Option {i + 1}"))
+    return picks
 
 
 def mode_badge(b) -> str:

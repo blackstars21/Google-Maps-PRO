@@ -33,8 +33,6 @@ header[data-testid="stHeader"] { background:transparent; }
 }
 
 @media (max-width:380px){  /* very narrow phones: stack origin / destination, tighten labels */
-  .summary-bar .route-txt{ flex-direction:column; align-items:flex-start; gap:2px; white-space:normal; }
-  .summary-bar .route-txt .muted{ display:none; }
   .stat-lbl{ letter-spacing:0; }
 }
 
@@ -92,6 +90,7 @@ details.stops summary{ padding:12px 0 !important; }
 .summary-bar{ background:var(--surface); border:1px solid var(--line); border-radius:var(--r-md); padding:7px 12px;
   display:flex; flex-direction:column; justify-content:center; gap:1px; min-height:2.75rem; min-width:0; }
 .summary-bar .route-txt{ font-size:.86rem; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:flex; align-items:center; gap:7px; min-width:0; }
+.summary-bar .nm{ min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .summary-bar .when{ font-size:.72rem; opacity:.76; font-weight:600; }
 
 /* Hero */

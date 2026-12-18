@@ -115,7 +115,7 @@ def hero(at):
 
 def selected_card_minutes(at):
     card = next(b for b in at.button if "min**" in b.label and b.proto.type == "primary")
-    return int(card.label.split(" min")[0].strip("*"))
+    return int(card.label.split("**")[1].split(" min")[0])
 
 
 def test_pace_changes_the_plan():
