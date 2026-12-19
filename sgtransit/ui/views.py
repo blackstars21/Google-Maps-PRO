@@ -15,6 +15,7 @@ from ..engine import (
     plan_trip,
     route_score,
     simulate,
+    weighted_transfers,
 )
 from ..extras import service_warnings, summary_text
 from ..state import (
@@ -133,6 +134,8 @@ def search_panel() -> None:
 
     with st.container(border=True):
         o_choice = place_field("origin", "From", "Station, place or postal code", "#16A34A")
+        with st.container(key="swaprow"):
+            st.button("", icon=":material/swap_vert:", help="Swap From and To", on_click=on_swap)
         d_choice = place_field("dest", "To", "Station, place or postal code", "#DC2626")
         v_choice = via_field()
         st.segmented_control(
@@ -149,14 +152,12 @@ def search_panel() -> None:
             help="Ranks routes by time spent walking in the open. Underground links, MRT interchanges and "
             "sheltered walks count as dry (mark any walk as sheltered under Edit legs).",
         )
-        c1, c2, c3 = st.columns([2.1, 0.8, 2.3], vertical_alignment="center")
+        c1, c3 = st.columns([2.1, 2.3], vertical_alignment="center")
         with c1:
             if ss.time_mode == "Now":
-                st.markdown(f"<div class='now-chip tnum'>● Live {hm(now_sgt())}</div>", unsafe_allow_html=True)
+                st.markdown(f"<div class='now-chip tnum'>Now · {hm(now_sgt())}</div>", unsafe_allow_html=True)
             else:
                 st.time_input("Time", key="trip_time", step=60, label_visibility="collapsed")
-        with c2:
-            st.button("", icon=":material/swap_vert:", help="Swap From and To", on_click=on_swap, **stretch(st.button))
         with c3:
             go = st.button(
                 "Find routes",
@@ -224,26 +225,27 @@ def summary_bar() -> None:
         f"to {esc(clean_stop_name(trip['dest_name']))}: {len(trip['options'])} options. {esc(when)}.</div>",
         unsafe_allow_html=True,
     )
-    c1, c2, c3 = st.columns([3.6, 0.9, 1.2], vertical_alignment="center")
-    with c1:
-        st.markdown(
-            C.summary_html(
-                clean_stop_name(trip["origin_name"]) or "Origin",
-                clean_stop_name(trip["dest_name"]) or "Destination",
-                when,
-            ),
-            unsafe_allow_html=True,
-        )
-    with c2:
-        st.button(
-            "",
-            icon=":material/swap_horiz:",
-            help="Return trip, leaving now",
-            on_click=on_return_trip,
-            **stretch(st.button),
-        )
-    with c3:
-        st.button("Edit", on_click=on_edit_search, **stretch(st.button))
+    with st.container(key="sumbar"):
+        c1, c2, c3 = st.columns([3.6, 0.9, 1.2], vertical_alignment="center")
+        with c1:
+            st.markdown(
+                C.summary_html(
+                    clean_stop_name(trip["origin_name"]) or "Origin",
+                    clean_stop_name(trip["dest_name"]) or "Destination",
+                    when,
+                ),
+                unsafe_allow_html=True,
+            )
+        with c2:
+            st.button(
+                "",
+                icon=":material/swap_horiz:",
+                help="Return trip, leaving now",
+                on_click=on_return_trip,
+                **stretch(st.button),
+            )
+        with c3:
+            st.button("Edit", on_click=on_edit_search, **stretch(st.button))
 
 
 # ================================================================ bus picker
@@ -496,7 +498,8 @@ def _toolbar(legs, rv):
 
     with tb3:
         with st.popover("Settings", icon=":material/tune:", **stretch(st.popover)):
-            st.toggle("☂ Rain mode (avoid walking outdoors)", key="rain_mode")
+            if not ss.search_open:  # the open search panel already has this toggle (same key)
+                st.toggle("☂ Rain mode (avoid walking outdoors)", key="rain_mode")
             st.slider("Walking pace (1.2× = faster)", 0.70, 1.50, step=0.05, key="walk_speed")
             st.toggle("Add MRT entry, exit & interchange time", key="use_station_buffers")
             st.number_input("Extra safety buffer (min)", 0, 30, step=1, key="extra_buffer")
@@ -684,7 +687,10 @@ def results_view() -> None:
                 + " Try a later arrival time or a faster route."
             )
 
-        st.markdown(C.hero_html(plan, mode, now, cal, opt.get("fare"), opt.get("walk_m", 0)), unsafe_allow_html=True)
+        st.markdown(
+            C.hero_html(plan, mode, now, cal, opt.get("fare"), opt.get("walk_m", 0), weighted_transfers(legs)[1]),
+            unsafe_allow_html=True,
+        )
 
         h = clients.lta_health()
         if plan["live"] and any(lg["mode"] == "BUS" for lg in legs):
