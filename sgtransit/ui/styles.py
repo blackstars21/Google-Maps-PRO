@@ -132,6 +132,10 @@ details.stops summary{ padding:12px 0 !important; }
 .tl-dot-sm{ width:7px; height:7px; border-radius:50%; margin-top:12px; opacity:.8; z-index:2; flex-shrink:0; }
 .tl-line{ width:3px; border-radius:3px; flex-grow:1; background:var(--line-2); margin-top:3px; margin-bottom:-24px; }
 .tl-content{ flex-grow:1; padding-bottom:9px; min-width:0; }
+/* The bus picker is a Streamlit widget, not part of .tl-item: indent it to the card column (18px rail + 12px gap)
+   and carry the rail past it. */
+div[class*="st-key-buspick_"]{ position:relative; margin-left:30px; width:calc(100% - 30px) !important; margin-bottom:9px; }
+div[class*="st-key-buspick_"]::before{ content:''; position:absolute; left:-22.5px; top:-4px; bottom:-28px; width:3px; border-radius:3px; background:var(--line-2); }
 .leg-box{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:11px 13px; }
 .leg-header{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; }
 .leg-head-l{ display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap; }

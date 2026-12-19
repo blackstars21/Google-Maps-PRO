@@ -725,7 +725,8 @@ def results_view() -> None:
             leg = legs[b["leg_idx"]]
             st.markdown(C.leg_html(b, leg), unsafe_allow_html=True)
             if b["mode"] == "BUS" and b["stop_code"] and not b["is_cal"]:
-                bus_picker(b, leg)
+                with st.container(key=f"buspick_{b['leg_idx']}"):  # indented under its leg card (styles.py)
+                    bus_picker(b, leg)
         st.markdown(C.arrive_html(trip["dest_name"], plan["arrive"]), unsafe_allow_html=True)
 
     # ---- Map + actions ----
