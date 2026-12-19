@@ -248,7 +248,7 @@ PRESERVE_UPPER = {
 
 # mode → UI metadata. `color` is the base colour; rail legs use the line colour.
 MODE_STYLE = {
-    "WALK": {"icon": "🚶", "color": "#15803D", "name": "Walk"},
+    "WALK": {"icon": "🚶", "color": "#BE185D", "name": "Walk"},
     "BIKE": {"icon": "🚲", "color": "#0F8A7E", "name": "Cycle"},
     "BUS": {"icon": "🚌", "color": "#C2650A", "name": "Bus"},
     "SUBWAY": {"icon": "🚇", "color": "#2563EB", "name": "MRT"},
