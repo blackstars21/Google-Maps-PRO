@@ -218,13 +218,13 @@ button:active, summary:active, div[data-testid="stLinkButton"] a:active{ transfo
 .st-key-swaprow{ align-items:flex-end; margin:-.6rem 0 -.9rem; }
 .st-key-swaprow div[data-testid="stButton"] button{ min-width:2.75rem; }
 
-/* 4: trip summary stays on screen; content scrolls under a translucent layer */
+/* 4: trip summary stays on screen; content scrolls behind it.
+   Its fill is the theme's own page colour: every ancestor up to .stApp passes it down. */
 header[data-testid="stHeader"]{ pointer-events:none; }
-div:has(> .st-key-sumbar){ position:sticky; top:0; z-index:100; padding:6px 0; background:rgba(255,255,255,.78);
-  -webkit-backdrop-filter:blur(20px) saturate(180%); backdrop-filter:blur(20px) saturate(180%); }
-@media (prefers-color-scheme:dark){ div:has(> .st-key-sumbar){ background:rgba(14,17,23,.78); } }
-@media (prefers-reduced-transparency:reduce){ div:has(> .st-key-sumbar){ background:#fff; -webkit-backdrop-filter:none; backdrop-filter:none; } }
-@media (prefers-reduced-transparency:reduce) and (prefers-color-scheme:dark){ div:has(> .st-key-sumbar){ background:#0E1117; } }
+.stApp :has(.st-key-sumbar){ background-color:inherit; }
+div:has(> .st-key-sumbar){ position:sticky; top:0; z-index:100; padding:6px 0; }
+/* Streamlit pulls markdown up by -1rem, which left the summary card hanging out of the bar */
+.st-key-sumbar [data-testid="stMarkdownContainer"]{ margin-bottom:0; }
 
 /* 8: stronger edges when asked for more contrast */
 @media (prefers-contrast:more){ :root{ --surface:rgba(128,128,128,.16); --surface-2:rgba(128,128,128,.24);
