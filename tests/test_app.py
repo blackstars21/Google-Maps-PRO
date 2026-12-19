@@ -278,3 +278,11 @@ def test_toolbar_labels_describe_what_is_inside():
     at = trip_at()
     popovers = [p.proto.popover.label for p in at.get("popover")]
     assert popovers == ["On board", "Bike", "Settings", "Edit legs"]
+
+
+def test_edit_search_with_a_trip_loaded_does_not_crash():
+    """Regression: search panel and Settings both drew a `rain_mode` toggle."""
+    at = trip_at()
+    next(b for b in at.button if b.label == "Edit").click().run()
+    assert not at.exception
+    assert len([t for t in at.toggle if t.key == "rain_mode"]) == 1

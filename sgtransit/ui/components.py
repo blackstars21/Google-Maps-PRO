@@ -115,7 +115,7 @@ def _stat(lbl, val, sub="") -> str:
     )
 
 
-def hero_html(plan, mode, now, cal, fare, walk_m) -> str:
+def hero_html(plan, mode, now, cal, fare, walk_m, changes=0) -> str:
     total, extra = plan["total"], plan["worst_extra"]
     walk_txt = f"{walk_m:,} m" if walk_m else "—"
 
@@ -157,7 +157,7 @@ def hero_html(plan, mode, now, cal, fare, walk_m) -> str:
             meta = f"Leave {hm(start)} · {fmt_rel_mins(until)}"
 
         stats = _stat("Worst case", hm(arrive + timedelta(minutes=extra)), f"+{extra}m") + _stat(
-            "Total", f"{total}m", "door to door"
+            "Changes", str(changes), "transfers" if changes else "direct"
         )
     third = _stat("Walk", walk_txt, f"fare S${fare}" if fare else "")
     left = f"<span class='sw sw-move'></span>{plan['move']}m moving"

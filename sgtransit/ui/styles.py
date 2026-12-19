@@ -3,7 +3,6 @@ Streamlit light and dark themes without per-theme branching."""
 
 CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 :root{
   --accent:#2563EB; --accent-2:#1D4ED8; --ok:#16A34A; --warn:#D97706; --bad:#DC2626;
   /* text-safe status colours (>= 4.5:1 on their own tinted fills; see tests/test_contrast.py) */
@@ -14,11 +13,11 @@ CSS = """
   --shadow:0 1px 2px rgba(0,0,0,.05),0 6px 20px rgba(0,0,0,.06);
 }
 @media (prefers-color-scheme:dark){ :root{ --ok-t:#4ADE80; --warn-t:#FBBF24; --bad-t:#F87171; } }
-html, body, [class*="css"], .stMarkdown, button, input, textarea { font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,Roboto,'Helvetica Neue',Arial,sans-serif; }
+html, body, [class*="css"], .stMarkdown, button, input, textarea { font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif; }
 .block-container { padding-top:.9rem; padding-bottom:calc(4rem + env(safe-area-inset-bottom,0px)); max-width:680px; }
 #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] { visibility:hidden; height:0; }
 header[data-testid="stHeader"] { background:transparent; }
-.tnum { font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace; font-variant-numeric:tabular-nums; }
+.tnum { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-variant-numeric:tabular-nums; }
 .muted { opacity:.76; }
 .ic { vertical-align:-.17em; flex-shrink:0; }
 :focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px; }
@@ -39,13 +38,12 @@ header[data-testid="stHeader"] { background:transparent; }
 /* Buttons & inputs: 44px touch targets, softer corners */
 div[data-testid="stButton"] button, div[data-testid="stPopover"] button, div[data-testid="stLinkButton"] a{
   border-radius:12px !important; min-height:2.75rem; transition:transform .12s ease, box-shadow .15s ease, filter .15s ease; }
-div[data-testid="stButton"] button:active{ transform:scale(.98); }
 div[data-testid="stButton"] button p{ white-space:pre-wrap !important; line-height:1.3 !important; font-size:.8rem !important; font-weight:600 !important; }
 button[kind="primary"]{
   background:linear-gradient(135deg,var(--accent-2) 0%,var(--accent) 100%) !important;
   border:1px solid rgba(96,165,250,.45) !important; color:#fff !important;
   box-shadow:0 4px 14px rgba(37,99,235,.28) !important; }
-button[kind="primary"]:hover{ filter:brightness(1.07); }
+@media (hover:hover){ button[kind="primary"]:hover{ filter:brightness(1.07); } }
 div[data-testid="stTextInput"] input{ border-radius:12px !important; min-height:2.75rem; }
 div[data-testid="stVerticalBlockBorderWrapper"]{ border-radius:var(--r-xl) !important; box-shadow:var(--shadow); }
 
@@ -81,12 +79,13 @@ details.stops summary{ padding:12px 0 !important; }
 .live-pill.demo{ background:rgba(217,119,6,.12); border-color:rgba(217,119,6,.35); color:var(--warn-t); }
 .pulse-dot{ width:7px; height:7px; border-radius:50%; background:currentColor; animation:pulse 2s infinite; }
 @keyframes pulse{ 0%{box-shadow:0 0 0 0 rgba(22,163,74,.55);} 70%{box-shadow:0 0 0 7px rgba(22,163,74,0);} 100%{box-shadow:0 0 0 0 rgba(22,163,74,0);} }
-@media (prefers-reduced-motion:reduce){ .pulse-dot{ animation:none; } *{ transition:none !important; } }
+@media (prefers-reduced-motion:reduce){ .pulse-dot{ animation:none; } *{ transition-property:color,background-color,border-color,opacity,filter !important; }
+  button:active, summary:active, a:active{ transform:none !important; } }
 
 .field-lbl{ display:flex; align-items:center; gap:8px; font-size:.68rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; opacity:.76; margin:4px 0 0; }
 .dot{ width:9px; height:9px; border-radius:50%; display:inline-block; }
 .now-chip{ display:flex; align-items:center; white-space:nowrap; height:2.75rem; padding:0 10px; border-radius:12px;
-  background:rgba(22,163,74,.10); border:1px solid rgba(22,163,74,.30); color:var(--ok-t); font-size:.78rem; font-weight:700; }
+  background:var(--surface); border:1px solid var(--line); font-size:.78rem; font-weight:700; }
 .summary-bar{ background:var(--surface); border:1px solid var(--line); border-radius:var(--r-md); padding:7px 12px;
   display:flex; flex-direction:column; justify-content:center; gap:1px; min-height:2.75rem; min-width:0; }
 .summary-bar .route-txt{ font-size:.86rem; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:flex; align-items:center; gap:7px; min-width:0; }
@@ -98,7 +97,7 @@ details.stops summary{ padding:12px 0 !important; }
   border-radius:var(--r-xl); padding:16px 16px 14px; margin:10px 0 10px; box-shadow:0 10px 30px rgba(37,99,235,.14); }
 .hero-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
 .hero-kicker{ font-size:.8rem; letter-spacing:.01em; font-weight:700; opacity:.76; display:flex; align-items:center; gap:6px; }
-.hero-big{ font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:3.3rem; font-weight:700; letter-spacing:-.06em; line-height:1; margin-top:4px; }
+.hero-big{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; font-size:3.3rem; font-weight:700; letter-spacing:-.06em; line-height:1; margin-top:4px; }
 .hero-chip{ display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; font-size:.82rem; font-weight:800;
   background:var(--accent); color:#fff; white-space:nowrap; box-shadow:0 4px 12px rgba(37,99,235,.35); }
 .hero-chip.ok{ background:#15803D; box-shadow:0 4px 12px rgba(22,163,74,.3); }
@@ -108,7 +107,7 @@ details.stops summary{ padding:12px 0 !important; }
 .stat{ background:none; border:0; border-left:1px solid var(--line-2); border-radius:0; padding:1px 0 1px 11px; text-align:left; min-width:0; }
 .stat:first-child{ border-left:0; padding-left:0; }
 .stat-lbl{ font-size:.72rem; opacity:.76; font-weight:600; }
-.stat-val{ font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:1.12rem; font-weight:700; margin:1px 0 0; white-space:nowrap; }
+.stat-val{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; font-size:1.12rem; font-weight:700; margin:1px 0 0; white-space:nowrap; }
 .stat-sub{ font-size:.7rem; opacity:.76; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .prop-bar{ display:flex; height:26px; border-radius:9px; overflow:hidden; gap:2px; background:transparent; }
 .prop-bar.sm{ height:12px; border-radius:6px; }
@@ -168,7 +167,7 @@ details.stops li .tnum{ opacity:.76; min-width:3.1em; }
 .bus-card-likely{ border:1.5px solid var(--warn); background:linear-gradient(180deg,rgba(217,119,6,.16) 0%,rgba(217,119,6,.05) 100%); box-shadow:0 4px 14px rgba(217,119,6,.14); }
 .bus-card-picked{ border:1.5px solid var(--accent); background:rgba(37,99,235,.08); }
 .bus-role{ font-size:.74rem; font-weight:700; opacity:.85; }
-.bus-eta{ font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:1.25rem; font-weight:700; margin:3px 0 1px; }
+.bus-eta{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; font-size:1.25rem; font-weight:700; margin:3px 0 1px; }
 .bus-wait{ font-size:.76rem; font-weight:700; }
 .bus-info{ font-size:.68rem; opacity:.76; margin-top:3px; }
 .foot-note{ font-size:.73rem; opacity:.76; text-align:center; margin-top:12px; line-height:1.55; }
@@ -181,7 +180,7 @@ details.stops li .tnum{ opacity:.76; min-width:3.1em; }
 [class*="st-key-opt_"] button > div, [class*="st-key-opt_"] button > div > span, [class*="st-key-opt_"] button [data-testid="stMarkdownContainer"],
 [class*="st-key-opt_"] button p{ text-align:left !important; width:100%; justify-content:flex-start !important; }
 [class*="st-key-opt_"] button p{ font-size:.74rem !important; font-weight:600 !important; opacity:.9; }
-[class*="st-key-opt_"] button p strong{ font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:1.32rem;
+[class*="st-key-opt_"] button p strong{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; font-size:1.32rem;
   font-weight:700; letter-spacing:-.04em; opacity:1; line-height:1.15; }
 @media (prefers-color-scheme:dark){ .mode-badge{ filter:brightness(1.55) saturate(1.1); } }
 .prop-bar.sm .seg{ font-size:0; } .prop-bar.sm .seg svg{ display:none; }
@@ -202,5 +201,29 @@ details.stops li .tnum{ opacity:.76; min-width:3.1em; }
 .bx-likely i{ box-shadow:0 0 0 3px rgba(217,119,6,.3); }
 .bx-you i{ background:var(--accent); width:12px; height:12px; margin:5px 0; border-radius:3px; transform:rotate(45deg); }
 .bx-you b{ color:var(--accent); opacity:1; position:absolute; bottom:calc(100% - 2px); left:50%; transform:translateX(-50%); }
+
+/* 7: every control answers the press */
+button, summary, div[data-testid="stLinkButton"] a{ -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+button:active, summary:active, div[data-testid="stLinkButton"] a:active{ transform:scale(.97); transition:transform 80ms ease-out !important; }
+
+/* 1: a chosen route is tinted and outlined, so it can't be mistaken for the main action */
+[class*="st-key-opt_"] button[kind="primary"]{ background:rgba(37,99,235,.14) !important; border:2px solid var(--accent) !important;
+  color:inherit !important; box-shadow:none !important; }
+
+/* 3: swap sits between the two fields it swaps */
+.st-key-swaprow{ align-items:flex-end; margin:-.6rem 0 -.9rem; }
+.st-key-swaprow div[data-testid="stButton"] button{ min-width:2.75rem; }
+
+/* 4: trip summary stays on screen; content scrolls under a translucent layer */
+header[data-testid="stHeader"]{ pointer-events:none; }
+div:has(> .st-key-sumbar){ position:sticky; top:0; z-index:100; padding:6px 0; background:rgba(255,255,255,.78);
+  -webkit-backdrop-filter:blur(20px) saturate(180%); backdrop-filter:blur(20px) saturate(180%); }
+@media (prefers-color-scheme:dark){ div:has(> .st-key-sumbar){ background:rgba(14,17,23,.78); } }
+@media (prefers-reduced-transparency:reduce){ div:has(> .st-key-sumbar){ background:#fff; -webkit-backdrop-filter:none; backdrop-filter:none; } }
+@media (prefers-reduced-transparency:reduce) and (prefers-color-scheme:dark){ div:has(> .st-key-sumbar){ background:#0E1117; } }
+
+/* 8: stronger edges when asked for more contrast */
+@media (prefers-contrast:more){ :root{ --surface:rgba(128,128,128,.16); --surface-2:rgba(128,128,128,.24);
+  --line:rgba(128,128,128,.65); --line-2:rgba(128,128,128,.85); } .muted,.brand-sub,.stat-lbl,.stat-sub,.summary-bar .when{ opacity:1; } }
 </style>
 """
