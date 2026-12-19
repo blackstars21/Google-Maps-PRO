@@ -217,7 +217,8 @@ def connector_html(b) -> str:
     )
 
 
-def leg_html(b, leg) -> str:
+def leg_html(b, leg, picker_key="") -> str:
+    """`picker_key`: the bus-picker container drawn under this card, which then carries the rail on."""
     meta = f"Arrive {hm(b['end'])}" + (f" · {b['sub']}" if b["sub"] else "")
     link = ""
     if b["mode"] == "WALK" and leg.get("from_ll") and leg.get("to_ll"):
@@ -251,10 +252,17 @@ def leg_html(b, leg) -> str:
         )
 
     c = b["color"]
-    return (
+    # End this rail at the card (no overhang) and let the picker's ::before continue it in the same colour.
+    rail_end = ";margin-bottom:0" if picker_key else ""
+    rail_on = (
+        f"<style>div[class*='st-key-buspick_'].st-key-{picker_key}::before{{background:{c}66}}</style>"
+        if picker_key
+        else ""
+    )
+    return rail_on + (
         "<div class='tl-item'><div class='tl-rail'>"
         f"<div class='tl-dot' style='background:{c};box-shadow:0 0 0 4px {c}2B'></div>"
-        f"<div class='tl-line' style='background:{c}66'></div></div>"
+        f"<div class='tl-line' style='background:{c}66{rail_end}'></div></div>"
         f"<div class='tl-content'><div class='leg-box' style='border-left:4px solid {c}'>"
         f"<div class='leg-header'><div class='leg-head-l'>{mode_badge(b)}"
         f"<span class='leg-clock tnum'>{hm(b['start'])} → {hm(b['end'])}</span></div>"
