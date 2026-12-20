@@ -226,6 +226,39 @@ div:has(> .st-key-sumbar){ position:sticky; top:0; z-index:100; padding:6px 0; }
 /* Streamlit pulls markdown up by -1rem, which left the summary card hanging out of the bar */
 .st-key-sumbar [data-testid="stMarkdownContainer"]{ margin-bottom:0; }
 
+/* 9: find routes -> loading screen -> results */
+/* opaque overlay in the theme's page colour, passed down from .stApp as for the trip bar above */
+.stApp :has(.loading){ background-color:inherit; }
+.loading{ position:fixed; inset:0; z-index:1000000; background-color:inherit; overflow:hidden; animation:fade-in .2s ease-out; }
+.loading-in{ max-width:680px; margin:0 auto; padding:18vh 1rem 0; text-align:center; animation:rise .35s ease-out; }
+.loading-track{ position:relative; width:220px; height:40px; margin:0 auto 14px; }
+.loading-track::before{ content:''; position:absolute; left:0; right:0; top:19px; height:3px; border-radius:2px; background:var(--line-2); }
+.loading-train{ position:absolute; top:1px; left:0; width:38px; height:38px; border-radius:12px; display:flex; align-items:center; justify-content:center;
+  color:#fff; background:linear-gradient(135deg,#1D4ED8 0%,#38BDF8 100%); box-shadow:0 6px 16px rgba(29,78,216,.32);
+  animation:shuttle 1.1s ease-in-out infinite alternate; }
+.loading-ttl{ font-size:1.1rem; font-weight:800; }
+.loading-sub{ font-size:.82rem; opacity:.76; margin-bottom:26px; }
+.sk-row{ display:grid; grid-template-columns:repeat(3,1fr); gap:.5rem; margin-bottom:.8rem; }
+.sk{ position:relative; overflow:hidden; padding:14px 12px; border-radius:var(--r-md); background:var(--surface); border:1px solid var(--line); }
+.sk i{ display:block; height:9px; margin:7px 0; border-radius:5px; background:var(--surface-2); }
+.sk i:nth-child(2){ width:70%; height:18px; } .sk i:nth-child(3){ width:50%; }
+.sk-hero{ border-radius:var(--r-xl); padding:18px 16px; }
+.sk::after{ content:''; position:absolute; inset:0; transform:translateX(-100%);
+  background:linear-gradient(90deg,transparent,rgba(128,128,128,.16),transparent); animation:shimmer 1.2s infinite; }
+/* results rise in one after another. `backwards` leaves no transform behind (it would trap the sticky bar and overlays) */
+/* (not while the loading screen still covers them) */
+.stApp:not(:has(.loading)) :is(.summary-bar, [class*="st-key-opt_"] button, .cmp, .hero, .tl-item, .arrive-pill){ animation:rise .4s ease-out backwards; }
+.stApp [data-testid="stColumn"]:nth-child(2) [class*="st-key-opt_"] button{ animation-delay:.06s; }
+.stApp [data-testid="stColumn"]:nth-child(3) [class*="st-key-opt_"] button{ animation-delay:.12s; }
+.stApp .cmp{ animation-delay:.16s !important; } .stApp .hero{ animation-delay:.2s !important; } .stApp :is(.tl-item, .arrive-pill){ animation-delay:.28s !important; }
+@keyframes fade-in{ from{ opacity:0; } }
+@keyframes rise{ from{ opacity:0; transform:translateY(10px); } }
+@keyframes shuttle{ to{ left:182px; } }
+@keyframes shimmer{ to{ transform:translateX(100%); } }
+@media (prefers-reduced-motion:reduce){
+  .loading-in, .stApp :is(.summary-bar, [class*="st-key-opt_"] button, .cmp, .hero, .tl-item, .arrive-pill){ animation-name:fade-in !important; }
+  .loading-train{ animation:none; left:91px; } .sk::after{ animation:none; } }
+
 /* 8: stronger edges when asked for more contrast */
 @media (prefers-contrast:more){ :root{ --surface:rgba(128,128,128,.16); --surface-2:rgba(128,128,128,.24);
   --line:rgba(128,128,128,.65); --line-2:rgba(128,128,128,.85); } .muted,.brand-sub,.stat-lbl,.stat-sub,.summary-bar .when{ opacity:1; } }

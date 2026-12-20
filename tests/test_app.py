@@ -286,3 +286,12 @@ def test_edit_search_with_a_trip_loaded_does_not_crash():
     next(b for b in at.button if b.label == "Edit").click().run()
     assert not at.exception
     assert len([t for t in at.toggle if t.key == "rain_mode"]) == 1
+
+
+def test_search_holds_the_loading_screen_briefly(monkeypatch):
+    naps = []
+    monkeypatch.setattr("time.sleep", naps.append)
+    at = fresh()
+    next(b for b in at.button if "Home" in b.label and "Work" in b.label).click().run()
+    assert not at.exception and at.session_state["trip"]
+    assert any(0 < n <= 0.9 for n in naps)

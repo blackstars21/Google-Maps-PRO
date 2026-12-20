@@ -26,6 +26,19 @@ def header_html(now, demo: bool) -> str:
     )
 
 
+def loading_html() -> str:
+    card = "<div class='sk'><i></i><i></i><i></i></div>"
+    return (
+        "<div class='loading' role='status'><div class='loading-in'>"
+        f"<div class='loading-track' aria-hidden='true'><div class='loading-train'>{icon('train', 21)}</div></div>"
+        "<div class='loading-ttl'>Finding routes</div>"
+        "<div class='loading-sub'>Syncing live buses…</div>"
+        f"<div class='sk-row' aria-hidden='true'>{card * 3}</div>"
+        "<div class='sk sk-hero' aria-hidden='true'><i></i><i></i><i></i></div>"
+        "</div></div>"
+    )
+
+
 def summary_html(origin, dest, when) -> str:
     return (
         "<div class='summary-bar'><span class='route-txt'>"

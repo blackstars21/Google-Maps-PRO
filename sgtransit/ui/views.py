@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import copy
+import time
 from datetime import datetime, timedelta
 
 import streamlit as st
 
 from .. import clients
-from ..config import AUTO_REFRESH_SECONDS, MAX_OPTIONS
+from ..config import AUTO_REFRESH_SECONDS, LOADING_MIN_SECONDS, MAX_OPTIONS
 from ..engine import (
     is_internal_rail_walk,
     is_sheltered_walk,
@@ -63,6 +64,20 @@ from .viz import fit_zoom
 def flash(kind: str, msg: str | None) -> None:
     if msg:
         ss.flash = (kind, msg)
+
+
+def search_with_loader(*args, **kwargs):
+    """run_search behind the full-screen loading view. Returns (slot, ok, message).
+    On success the view is left in `slot`, so it can cover the swap to the results."""
+    slot = st.empty()
+    slot.markdown(C.loading_html(), unsafe_allow_html=True)
+    started = time.monotonic()
+    ok, msg = run_search(*args, **kwargs)
+    if ok:
+        time.sleep(max(0.0, LOADING_MIN_SECONDS - (time.monotonic() - started)))
+    else:
+        slot.empty()
+    return slot, ok, msg
 
 
 # =============================================================== search screen
@@ -173,7 +188,7 @@ def search_panel() -> None:
         if s_ll == e_ll:
             st.warning("Start and destination are the same place.")
             return
-        ok, msg = run_search(s_ll, e_ll, o_choice["SEARCHVAL"], d_choice["SEARCHVAL"], via=v_choice)
+        _, ok, msg = search_with_loader(s_ll, e_ll, o_choice["SEARCHVAL"], d_choice["SEARCHVAL"], via=v_choice)
         if ok:
             flash("info", msg)
             st.rerun()
