@@ -56,3 +56,7 @@ def secret(key: str, default: str = "") -> str:
 def demo_mode() -> bool:
     """Run with bundled fixtures — no API keys, no network. For design work & previews."""
     return str(secret("DEMO_MODE", "")).strip().lower() in {"1", "true", "yes", "on"}
+
+
+# A faster search still holds the loading screen this long, so it never just flickers past.
+LOADING_MIN_SECONDS = 0.9

@@ -19,7 +19,6 @@ from sgtransit.state import (  # noqa: E402
     init_state,
     purge_snapshots,
     restore_from_url,
-    run_search,
     save_snapshot,
     ss,
 )
@@ -29,6 +28,7 @@ from sgtransit.ui.views import (  # noqa: E402
     flash,
     render_results,
     search_panel,
+    search_with_loader,
     summary_bar,
 )
 
@@ -55,10 +55,11 @@ if not ss.get("_purged"):
 restore_from_url(qp)
 
 # One-tap actions (quick trips, return trip) queue a search from a callback.
+loader = None
 if ss._pending:
     s_ll, e_ll, oname, dname = ss._pending
     ss._pending = None
-    ok, msg = run_search(s_ll, e_ll, oname, dname)
+    loader, ok, msg = search_with_loader(s_ll, e_ll, oname, dname)
     flash("info" if ok else "warning", msg)
 
 if ss.flash:
@@ -75,3 +76,6 @@ if ss.trip:
     render_results()
 
 save_snapshot()
+
+if loader:  # lifted only once the results are on the page, so there is no blank gap
+    loader.empty()
