@@ -122,6 +122,16 @@ def place_label(item) -> str:
     return f"{name} ({postal})" if postal and postal not in ("NIL", "GPS", "OSM", "") else name
 
 
+def place_parts(item) -> tuple[str, str]:
+    """(name, postal code or "") for showing the two apart."""
+    src = item.get("SOURCE")
+    name = clean_stop_name(item["SEARCHVAL"]) if src == "OneMap" else item["SEARCHVAL"]
+    postal = item.get("POSTAL", "NIL")
+    if src == "FAV":
+        return f"★ {name}", ""
+    return name, postal if postal and postal not in ("NIL", "GPS", "OSM", "") else ""
+
+
 # ------------------------------------------------------------------- snapshots
 def _snapshot_path(sid):
     if not sid or not SID_RE.fullmatch(str(sid)):

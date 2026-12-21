@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 import streamlit as st
 
 from .. import clients
-from ..config import AUTO_REFRESH_SECONDS, LOADING_MIN_SECONDS, MAX_OPTIONS
+from ..config import AUTO_REFRESH_SECONDS, LOADING_MIN_SECONDS, MAX_OPTIONS, PLACE_MIN_SECONDS
 from ..engine import (
     is_internal_rail_walk,
     is_sheltered_walk,
@@ -33,6 +33,7 @@ from ..state import (
     on_return_trip,
     on_swap,
     place_label,
+    place_parts,
     run_search,
     save_snapshot,
     ss,
@@ -100,16 +101,27 @@ def place_field(side: str, label: str, placeholder: str, color: str):
         )
     q = (ss.get(f"{side}_text") or "").strip()
     if not q:
+        ss[f"{side}_seen"] = None
         return None
+    fresh = ss.get(f"{side}_seen") != q  # a new entry: play the lookup animation once
+    slot = st.empty()
+    started = time.monotonic()
+    if fresh:
+        slot.markdown(C.place_finding_html(), unsafe_allow_html=True)
     matches = find_places(side, q)
+    if fresh:
+        time.sleep(max(0.0, PLACE_MIN_SECONDS - (time.monotonic() - started)))
+        ss[f"{side}_seen"] = q
     if not matches:
-        st.caption(
+        slot.caption(
             f"Nothing found for “{md_escape(q)}”. Try the 6-digit postal code or a station name, e.g. “Bishan MRT”."
         )
         return None
     if len(matches) == 1:
-        st.caption(f"📍 {md_escape(place_label(matches[0]))}")
-        return matches[0]
+        m = matches[0]
+        slot.markdown(C.place_found_html(*place_parts(m), fresh), unsafe_allow_html=True)
+        return m
+    slot.empty()
     return st.selectbox(f"{label} match", matches, format_func=place_label, label_visibility="collapsed")
 
 

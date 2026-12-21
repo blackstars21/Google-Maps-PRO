@@ -320,3 +320,20 @@ def bus_card_html(item, wb, rel, info, is_pick, bus_picked) -> str:
         f"<div class='bus-eta'>{hm(wb['eta'])}</div><div class='bus-wait'>{esc(rel)}</div>"
         f"<div class='bus-info'>{esc(info)}</div></div>"
     )
+
+
+def place_finding_html() -> str:
+    """Placeholder shown under a From/To box while the place is looked up. Same height as the result (no jump)."""
+    return (
+        "<div class='place' role='status'><span class='pl-ind' aria-hidden='true'></span>"
+        "<span class='pl-find'>Finding place…</span></div>"
+    )
+
+
+def place_found_html(name: str, postal: str, fresh: bool) -> str:
+    """The resolved place: 📍 name, plus the postal code as its own chip. `fresh` plays the reveal."""
+    chip = f"<span class='pl-postal'>{esc(postal)}</span>" if postal else ""
+    return (
+        f"<div class='place {'pl-fresh' if fresh else ''}'><span class='pl-pin' aria-hidden='true'>📍</span>"
+        f"<span class='pl-name'>{esc(name)}</span>{chip}</div>"
+    )
