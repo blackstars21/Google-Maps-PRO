@@ -259,6 +259,20 @@ div:has(> .st-key-sumbar){ position:sticky; top:0; z-index:100; padding:6px 0; }
   .loading-in, .stApp :is(.summary-bar, [class*="st-key-opt_"] button, .cmp, .hero, .tl-item, .arrive-pill){ animation-name:fade-in !important; }
   .loading-train{ animation:none; left:91px; } .sk::after{ animation:none; } }
 
+/* 10: place lookup under From/To: pulsing dot while finding, then pin drop + name wipe + postal fade */
+.place{ position:relative; display:flex; align-items:center; gap:8px; min-height:30px; font-size:.84rem; margin:2px 0 6px; overflow:hidden; }
+.pl-name{ font-weight:600; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pl-postal{ font-size:.72rem; font-weight:700; padding:2px 8px; border-radius:99px; background:var(--surface-2); border:1px solid var(--line); flex:none; }
+.pl-find{ opacity:.76; }
+.pl-ind{ display:block; width:9px; height:9px; margin:0 3px; border-radius:50%; background:#2563EB; flex:none; animation:pl-pulse 1.2s ease-out infinite; }
+.pl-fresh .pl-pin{ animation:pl-drop .45s cubic-bezier(.3,1.5,.5,1) backwards; }
+.pl-fresh .pl-name{ animation:pl-wipe .5s ease-out .1s backwards; }
+.pl-fresh .pl-postal{ animation:fade-in .4s ease-out .4s backwards; }
+@keyframes pl-pulse{ 0%{ box-shadow:0 0 0 0 rgba(37,99,235,.5); } 100%{ box-shadow:0 0 0 9px rgba(37,99,235,0); } }
+@keyframes pl-drop{ from{ opacity:0; transform:translateY(-12px) scale(.7); } }
+@keyframes pl-wipe{ from{ clip-path:inset(0 100% 0 0); opacity:0; } to{ clip-path:inset(0 0 0 0); } }
+@media (prefers-reduced-motion:reduce){ .place *{ animation-duration:.01s !important; animation-iteration-count:1 !important; } }
+
 /* 8: stronger edges when asked for more contrast */
 @media (prefers-contrast:more){ :root{ --surface:rgba(128,128,128,.16); --surface-2:rgba(128,128,128,.24);
   --line:rgba(128,128,128,.65); --line-2:rgba(128,128,128,.85); } .muted,.brand-sub,.stat-lbl,.stat-sub,.summary-bar .when{ opacity:1; } }

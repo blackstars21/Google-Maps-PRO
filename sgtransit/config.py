@@ -60,3 +60,6 @@ def demo_mode() -> bool:
 
 # A faster search still holds the loading screen this long, so it never just flickers past.
 LOADING_MIN_SECONDS = 0.9
+
+# The place lookup under From/To shows 'Finding place…' at least this long, so the swap to the real name is felt, not a flash.
+PLACE_MIN_SECONDS = 0.7
