@@ -31,7 +31,7 @@ truth) was the best part of the code. The problems were around it.
 | B5 | Silent degradation: missing/dead LTA key just meant "no live data" | Visible notice in the UI + `lta_health()` |
 | B6 | `/tmp` snapshots never purged | Purged (>12 h) once per session |
 | B7 | Wide `except Exception: pass` around geocoders | Kept deliberately for the *fallback chain* (OneMap → Photon → Nominatim) but now isolated and commented |
-| B8 | `md5` for change detection, no tests, no CI, no `.gitignore` (secrets risk) | blake2b, 62 tests, CI, `.gitignore` incl. `secrets.toml` |
+| B8 | `md5` for change detection, no tests, no CI, no `.gitignore` (secrets risk) | blake2b, 149 tests, CI, `.gitignore` incl. `secrets.toml` |
 
 ### UI / UX
 * **Hierarchy** — three equal cards fought for attention. Now one dominant answer (*Leave by 08:14 · in 6 m* /
@@ -62,7 +62,7 @@ theme now actually follows the OS; the original's single `[theme]` would have pi
 
 ## What I could and couldn't verify
 
-* ✔ 62 automated tests (engine properties incl. *"leaving one minute later misses the target"*, cache outage
+* ✔ 149 automated tests (engine properties incl. *"leaving one minute later misses the target"*, cache outage
   behaviour, mocked-HTTP client behaviour incl. token refresh, and end-to-end AppTest flows).
 * ✔ Real browser run (Playwright/Chromium) in light & dark at phone width, on bundled demo data.
 * ✘ **Live OneMap / LTA responses** — the sandbox had no keys or outbound access. The client code follows the
